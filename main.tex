@@ -1,0 +1,1255 @@
+\documentclass[12pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[brazil]{babel}
+\usepackage{lmodern}
+\usepackage{geometry}
+\usepackage{setspace}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{hyperref}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{fancyvrb}
+\usepackage{fancybox}
+\usepackage[most]{tcolorbox}
+\usepackage{graphicx}
+\usepackage{amsmath, amssymb}
+\usepackage{booktabs,array,xcolor,colortbl,amssymb,pifont}
+
+
+\geometry{left=3cm,right=2.5cm,top=3cm,bottom=2.5cm}
+\onehalfspacing
+\setlength{\parindent}{1.25cm}
+\setlength{\parskip}{0pt}
+\setlist{nosep,leftmargin=*}
+\hypersetup{hidelinks,pdftitle={Sistemas compostos de modelos de linguagem orientados por erros para extração de informações},pdfauthor={João}}
+
+\titleformat{\section}{\normalfont\large\bfseries}{\thesection}{0.85em}{\MakeUppercase}
+\titleformat{\subsection}{\normalfont\normalsize\bfseries}{\thesubsection}{0.8em}{}
+\titleformat{\subsubsection}{\normalfont\normalsize\bfseries}{\thesubsubsection}{0.8em}{}
+\titlespacing*{\section}{0pt}{2.5ex plus .5ex}{1.7ex}
+\titlespacing*{\subsection}{0pt}{2ex plus .4ex}{1ex}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0pt}
+\newcommand{\nomedocandidato}{João Victor \textit{Laitano Coelho Silva}}
+\newcommand{\tituloeqm}{Sistemas compostos de modelos de linguagem orientados por erros para extração de informações}
+\begin{document}
+\pagenumbering{gobble}
+\begin{titlepage}
+\centering
+\vspace*{1.2cm}
+{\large UNIVERSIDADE FEDERAL DE SANTA CATARINA\par}
+\vspace{0.25cm}
+{\normalsize PROGRAMA DE PÓS-GRADUAÇÃO EM CIÊNCIA DA COMPUTAÇÃO\par}
+\vspace{3.0cm}
+{\normalsize \nomedocandidato\par}
+\vspace{3.0cm}
+{\Large\bfseries \tituloeqm\par}
+\vfill
+{\normalsize Florianópolis/SC\par}
+{\normalsize 2026\par}
+\end{titlepage}
+\begin{titlepage}
+\centering
+\vspace*{2cm}
+{\nomedocandidato\par}
+\vspace{3cm}
+{\Large\bfseries \tituloeqm\par}
+\vspace{2.4cm}
+\begin{flushright}
+\begin{minipage}{0.59\textwidth}
+Texto para o Exame de Qualificação de Mestrado apresentado ao Programa de Pós-Graduação em Ciência da Computação da Universidade Federal de Santa Catarina.
+\par\vspace{1em}
+\textbf{Orientação:} \textit{Carina Friedrich Dorneles}\\
+\textbf{Co-orientação:} \textit{Washington Cunha}
+\end{minipage}
+\end{flushright}
+\vfill
+Florianópolis/SC\par
+2026
+\end{titlepage}
+\clearpage
+\pagenumbering{roman}
+\setcounter{page}{1}
+\section*{Resumo}
+Modelos de linguagem de grande porte (\textit{Large Language Models} -- LLMs) têm alcançado desempenho em nível de estado da arte em extração de informações (\textit{Information Extraction} -- IE). No entanto, em documentos longos e complexos, a diversidade de estruturas e formas de apresentação das informações ainda limita a robustez desses sistemas, abrindo espaço para melhorias com custo e esforço moderados. Embora técnicas de otimização automática de \textit{prompts}, como o GEPA (\textit{Genetic-Pareto}), possam aumentar o desempenho, a adoção de um único prompt otimizado pode não capturar adequadamente as particularidades de diferentes subconjuntos de documentos. Neste trabalho, investigamos uma abordagem adaptativa que combina a otimização de prompts com a predição de erros e o roteamento dinâmico, de modo a selecionar o módulo mais adequado para cada documento durante a extração.
+\par\vspace{1em}
+\noindent\textbf{Palavras-chave:} Information Extraction; Large Language Models; Prompt Optimization; GEPA; Error Prediction; Adaptive Routing.
+\clearpage
+\tableofcontents
+\clearpage
+\pagenumbering{arabic}
+\setcounter{page}{1}
+
+\section{Introdução}
+\subsection{Contextualização e motivação}
+A extração automatizada de informações em documentos constitui uma tarefa relevante em diversas aplicações, como a análise de contratos e o processamento de documentos jurídicos, financeiros e administrativos\cite{stanislawek2021kleister}. Nesse contexto, a extração de valores de atributos (\textit{Attribute Value Extraction} -- AVE)\cite{brinkmann2024extractgpt} tem como objetivo identificar e recuperar informações específicas presentes em documentos, possibilitando sua representação em formatos estruturados.
+
+Entretanto, documentos encontrados em aplicações reais frequentemente apresentam elevada heterogeneidade, com variações de estrutura, extensão, linguagem, formatação e organização das informações\cite{stanislawek2021kleister}. Mesmo documentos pertencentes a um mesmo domínio podem apresentar diferenças significativas na maneira como determinados atributos são descritos. Essa variabilidade representa um desafio para sistemas de extração de informações, uma vez que o desempenho de uma mesma estratégia pode variar conforme as características dos documentos processados\cite{xu2024dlue}.
+
+Essa heterogeneidade é ilustrada na Figura~\ref{fig:heterogeneidade}: o atributo
+\textit{effective date} aparece no Documento~A como um campo abreviado de um
+formulário curto (``07/03/05'', em formato MM/DD/YY definido apenas em nota de
+rodapé) e, no Documento~B, por extenso (``\textit{the third day of July, two
+thousand and five}'') no preâmbulo de um contrato de 14 páginas de texto corrido.
+Apesar da diferença de estrutura, extensão, formatação e linguagem, ambos devem
+ser normalizados para o mesmo valor, \texttt{2005-07-03}.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figura_heterogeneidade.pdf}
+  \caption{Exemplo de heterogeneidade na extração do atributo
+  \textit{effective\_date}. (1)~No Documento~A, um formulário curto e tabular,
+  a data aparece abreviada e sua interpretação depende de uma nota de rodapé.
+  (2)~No Documento~B, um contrato longo em texto corrido, a mesma informação
+  aparece por extenso no preâmbulo. Ambos os casos resultam no mesmo valor
+  normalizado.}
+  \label{fig:heterogeneidade}
+\end{figure}
+
+Os modelos de linguagem de grande porte (Large Language Models -- LLMs) são modelos treinados sobre grandes volumes de texto para prever a continuação de uma sequência e que, em razão dessa escala, podem ser aplicados a tarefas variadas sem um treinamento específico para cada uma delas\cite{zhao2026llmsurvey}. A interação com esses modelos ocorre por meio de um \textit{prompt}: o texto de entrada que condiciona a resposta gerada\cite{liu2023prompt}. Em uma tarefa de extração, o prompt costuma reunir uma instrução em linguagem natural, que descreve a tarefa, os atributos de interesse e o formato esperado da resposta, e o documento do qual a informação deve ser extraída.
+
+A capacidade de realizar uma tarefa apenas a partir do que é fornecido no prompt, sem atualização dos parâmetros do modelo, é denominada aprendizado em contexto (\textit{in-context learning})\cite{brown2020fewshot,dong2024icl}. Quando o prompt contém somente a instrução, a configuração é chamada de \textit{zero-shot}; quando inclui também alguns exemplos resolvidos de entrada e saída, chamados de demonstrações, é chamada de \textit{few-shot}. Ambas as configurações têm sido empregadas na extração de informações, em que a instrução, acompanhada ou não de demonstrações, substitui o treinamento supervisionado de um extrator específico para cada domínio\cite{wei2023chatie,agrawal2022clinical,brinkmann2024extractgpt}. No exemplo da Figura~\ref{fig:heterogeneidade}, é a instrução que informa ao modelo que o atributo \textit{effective date} deve ser devolvido no formato \texttt{AAAA-MM-DD} e como proceder diante de uma data abreviada ou escrita por extenso.
+
+Como os parâmetros do modelo permanecem fixos, o prompt torna-se o principal elemento ajustável do sistema, e a qualidade da extração passa a depender de sua formulação. Diferenças pequenas na redação, na ordem ou na formatação das instruções podem produzir variações expressivas de desempenho\cite{xu2024generativeie,sclar2024sensitivity}. A elaboração manual dessas instruções, conhecida como engenharia de prompts, é um processo empírico de tentativa e erro, cujo resultado depende do modelo utilizado e da experiência de quem o conduz\cite{weng2023prompt}.
+
+Essa dependência motivou o desenvolvimento de técnicas de otimização automática de prompts, que tratam a instrução como um parâmetro a ser buscado: versões candidatas são geradas, avaliadas por uma métrica em um conjunto de exemplos rotulados e selecionadas conforme o desempenho obtido\cite{zhou2023ape,yang2024opro}. Entre essas técnicas, o GEPA (\textit{Genetic-Pareto})\cite{agrawal2025gepa} utiliza um segundo modelo de linguagem para analisar os erros observados e propor revisões da instrução. Neste trabalho, o par formado por um LLM e pelo prompt que o instrui é denominado \textbf{módulo de linguagem}, seguindo a terminologia de Khattab et al.\cite{khattab2024dspy} e Agrawal et al.\cite{agrawal2025gepa}. Otimizar um módulo significa, aqui, buscar um prompt melhor mantendo o modelo fixo.
+
+\subsection{Definição do problema}
+As técnicas de otimização automática buscam um único prompt que maximize uma métrica agregada sobre o conjunto de exemplos. Em coleções heterogêneas, porém, um único prompt pode não contemplar adequadamente as particularidades de diferentes subconjuntos de documentos\cite{wang2024mop,chen2026adaptivegepa}: as instruções que favorecem um perfil de documento não são necessariamente as que favorecem outro.
+
+Dada essa heterogeneidade e, consequentemente, a adoção de múltiplos módulos de linguagem, utiliza-se ao longo deste texto o termo \textbf{desempenho global} com o sentido definido a seguir. Como cada documento é processado por apenas um dos dois módulos, conforme a decisão do roteador, o desempenho global corresponde à agregação das métricas obtidas por cada módulo sobre os documentos que lhe foram encaminhados, ponderada pela quantidade de documentos de cada parte. Para evitar ambiguidades, esse desempenho é calculado separadamente para cada atributo; nesta etapa inicial, adota-se como métrica a acurácia exata (\textit{exact match accuracy}), por sua simplicidade nesta fase do projeto. Pretende-se, nas etapas seguintes, substituí-la por uma métrica mais elaborada. O custo computacional não integra essa medida: as comparações são feitas entre sistemas otimizados com orçamento equivalente de chamadas ao modelo.
+
+Essa distinção é relevante porque um prompt otimizado para o desempenho global pode continuar apresentando erros sistemáticos em documentos com determinadas características, mesmo quando alcança resultados satisfatórios em termos agregados\cite{eyuboglu2022domino}.
+
+Portanto, este trabalho investiga em que medida os erros de extração de um primeiro módulo de linguagem, cujo prompt foi otimizado sobre o conjunto geral de documentos, podem orientar a otimização de um segundo módulo, formado pelo mesmo LLM e por um prompt especializado nos documentos em que o primeiro tende a falhar. Investiga-se, ainda, se a combinação dos dois módulos por um mecanismo de roteamento, que encaminha cada novo documento a um deles conforme sua propensão estimada ao erro, melhora o desempenho global em relação ao uso do primeiro módulo isoladamente.
+
+\subsection{Hipótese Central e Perguntas de pesquisa}
+A hipótese central deste trabalho é que os erros de extração de um módulo de
+linguagem previamente otimizado não ocorrem ao acaso: associam-se a
+características dos documentos que podem ser capturadas por representações
+vetoriais (\textit{embeddings}). Essa associação permite:
+
+\begin{itemize}[leftmargin=2em]
+  \item \textbf{H1:} predizer a propensão ao erro de novos documentos acima do acaso;
+  \item \textbf{H2:} otimizar um segundo módulo que supere o primeiro no subconjunto de maior propensão;
+  \item \textbf{H3:} combiná-los por roteamento, de modo que o desempenho global supere o do módulo único otimizado com orçamento equivalente.
+\end{itemize}
+
+Dessa forma, essas hipóteses conduzem às seguintes perguntas de pesquisa, que
+este trabalho busca responder. A Figura~\ref{fig:framework} apresenta uma
+visão geral da abordagem proposta, e cada pergunta corresponde a um de seus
+componentes: as três primeiras correspondem, respectivamente, a H1, H2 e H3, e
+a quarta estende a investigação à generalização da abordagem.
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=\textwidth]{figura_pesquisa.png}
+  \caption{Visão geral do framework proposto na etapa de inferência. Um
+  preditor de propensão ao erro, baseado em embeddings, estima a
+  probabilidade de o Módulo~I errar em um novo documento (PQ1/H1). Um roteador
+  encaminha documentos de alta propensão ao Módulo~II, otimizado para esse
+  subconjunto (PQ2/H2), e os demais ao Módulo~I. A política de roteamento
+  determina o desempenho global (PQ3/H3).}
+  \label{fig:framework}
+\end{figure}
+
+\textbf{PQ1:} É possível separar documentos com base no sinal de erro do modelo
+de linguagem?
+
+Esta pergunta investiga se a propensão ao erro de um módulo otimizado pode ser
+predita a partir da representação vetorial de documentos não vistos. Sem esse
+sinal, não há como delimitar os documentos difíceis nem decidir qual módulo
+acionar. Espera-se que um classificador sobre embeddings supere o
+acaso, o que define o subconjunto de documentos usado na PQ2.
+
+\textbf{PQ2:} A partir dessa informação de erro, é possível otimizar um segundo
+modelo
+
+Esta pergunta verifica se otimizar um segundo módulo sobre o subconjunto de
+maior propensão ao erro produz um módulo melhor nesse subconjunto do que o
+módulo original. Em caso afirmativo, o módulo especializado passa a ser um
+segundo destino possível, o que abre caminho para um desempenho combinado
+superior, tratado na PQ3.
+
+\textbf{PQ3:} Qual é a melhor forma de rotear documentos com base nesse sinal
+de erro?
+
+Esta pergunta trata de como combinar os dois módulos: dada a propensão ao erro
+estimada, busca-se a política de roteamento que maximize o desempenho global do
+sistema. Espera-se compará-la ao módulo original isolado e a um roteamento
+ideal, que indica o ganho máximo possível. Com isso a arquitetura fica completa
+para a PQ4.
+
+\textbf{PQ4:} Em que medida a metodologia proposta pode ser generalizada para
+diferentes técnicas de otimização de modelos de linguagem?
+
+Esta pergunta examina se a metodologia vale além do GEPA, único otimizador dos
+experimentos iniciais. Se funcionar com diferentes técnicas de otimização, ela
+oferece mais opções de aplicação e sustenta uma otimização do sistema agnóstica
+à técnica.
+
+\subsection{Objetivos}
+\subsubsection{Objetivo geral}
+O presente trabalho tem como objetivo desenvolver e avaliar uma arquitetura adaptativa e agnóstica à técnica de otimização utilizada, aplicada à tarefa de extração de informações em documentos. A abordagem proposta combina análise e predição de erros, otimização de módulos especializados e roteamento dinâmico, buscando identificar documentos com maior propensão a falhas e direcioná-los a módulos especializados. Pretende-se, assim, investigar em que medida essa abordagem pode melhorar o desempenho global do sistema em comparação com uma solução baseada em um único módulo otimizado.
+
+\subsubsection{Objetivos específicos}
+A partir das etapas previstas na proposta, os objetivos específicos consistem em:
+\begin{enumerate}[label=(\roman*)]
+\item otimizar um prompt global de extração de informações por meio do método de otimização automática de prompts;
+\item testar diferentes formas de representação de documentos através de embeddings;
+\item identificar erros de extração produzidos pelo módulo original e investigar sua associação com características dos documentos;
+\item desenvolver um mecanismo de predição da propensão ao erro a partir de representações vetoriais dos documentos;
+\item otimizar um segundo módulo direcionado aos documentos de maior propensão ao erro;
+\item integrar os dois prompts em uma arquitetura com roteamento dinâmico e avaliar seu desempenho em comparação com o prompt global.
+\end{enumerate}
+
+\subsection{Justificativa e contribuições esperadas}
+A principal contribuição científica esperada consiste no desenvolvimento de uma abordagem que reaproveita os resultados da otimização de um primeiro módulo de linguagem, isto é, do par formado por um LLM e seu prompt otimizado, para obter ganhos adicionais de desempenho. Os erros de extração desse primeiro módulo são utilizados como sinal para otimizar um segundo módulo, que emprega o mesmo LLM com um prompt especializado nos documentos de maior propensão ao erro. A abordagem contará com um mecanismo de roteamento calibrável, baseado na propensão ao erro estimada por um classificador, sem depender de uma decisão de roteamento fornecida por um modelo de linguagem roteador.
+
+Se os resultados forem promissores, será possível otimizar ainda mais os modelos, tornando possível que modelos pequenos de linguagem tenham desempenho a altura de modelos grandes para tarefas específicas.
+
+\subsection{Organização do trabalho}
+O Capítulo 2 reúne os conceitos fundamentais para a proposta, incluindo extração de informações, sistemas compostos, otimização automática de prompts, embeddings e análise de erros. O Capítulo 3 apresenta os trabalhos relacionados e delimita a questão investigada. O Capítulo 4 descreve a metodologia e a arquitetura propostas. O Capítulo 5 reserva a estrutura dos experimentos iniciais. O Capítulo 6 apresenta as considerações finais, os próximos passos e um cronograma preliminar das atividades.
+
+\section{Referencial teórico}
+Este capítulo apresenta os fundamentos necessários à compreensão da metodologia proposta. O foco é delimitar os conceitos empregados no trabalho sem antecipar os experimentos.
+
+\subsection{Extração de informação com modelos de linguagem}
+Os modelos de linguagem (\textit{Language Models} – \textit{LMs}) são modelos probabilísticos que buscam representar a distribuição de probabilidade de sequências de palavras ou \textit{tokens} em uma linguagem natural. Tradicionalmente, uma de suas principais tarefas consiste em estimar a probabilidade do próximo token a partir de uma sequência de tokens anteriores. Inicialmente, esses modelos utilizavam abordagens estatísticas, como os modelos de n-gramas, que dependiam de contextos limitados para realizar suas previsões.
+
+O avanço das técnicas de aprendizagem profunda (\textit{Deep Learning}) permitiu a construção de modelos capazes de aprender representações distribuídas da linguagem e capturar dependências contextuais mais complexas. Posteriormente, a introdução da arquitetura \textit{Transformer}, baseada em mecanismos de atenção, possibilitou o processamento mais eficiente de sequências e a modelagem de relações entre tokens, mesmo quando separados por longas distâncias no texto. Nesse contexto, os chamados modelos de linguagem de grande porte (Large Language Models – LLMs) representam uma evolução dos modelos de linguagem baseados em aprendizagem profunda, caracterizando-se principalmente pela utilização de arquiteturas de grande escala, treinadas sobre extensos conjuntos de dados e com um elevado número de parâmetros\cite{zhao2026llmsurvey}.
+
+
+A extração de informação (Information Extraction -- IE) compreende tarefas nas quais o conteúdo originalmente apresentado em linguagem natural é convertido em uma representação estruturada. No escopo desta pesquisa, o interesse recai sobre a extração de valores de atributos (Attribute Value Extraction -- AVE): a partir de um documento e de atributos de interesse, busca-se identificar os valores correspondentes no texto. O conjunto Kleister, considerado na proposta, foi concebido para investigar a extração de informações em documentos longos e com layouts complexos \cite{stanislawek2021kleister}.
+
+Nesse contexto, LLMs têm apresentado resultados competitivos em tarefas de Extração de Informação, inclusive sem treinamento supervisionado específico, por meio de instruções e exemplos em contexto. Em uma revisão sobre extração de informação generativa, Xu et al. \cite{xu2024generativeie} destacam tanto o alto desempenho em tarefas como reconhecimento de entidades, extração de relações e de eventos, quanto limitações de generalização entre domínios, de geração de saídas estruturadas e de sensibilidade à construção de prompts. Nesse cenário, o prompt define a tarefa, as informações solicitadas e, quando necessário, o formato de resposta, de modo que a saída depende do documento, do modelo e da formulação das instruções.
+
+A Extração de Informação em documentos apresenta desafios associados à extensão dos textos, à complexidade de suas estruturas e à dispersão das informações ao longo do conteúdo. Xu et al. \cite{xu2024dlue}, por meio de uma avaliação experimental de diferentes arquiteturas de modelos de linguagem, demonstram que essas características ainda representam limitações importantes para a compreensão documental, mesmo em modelos capazes de processar contextos extensos.
+
+Esta subseção estabeleceu que as LLMs são competitivas na AVE, mas sensíveis à construção de prompts e limitadas diante de documentos longos e complexos. Como a proposta trata da extração de valores de atributos em documentos heterogêneos e adota um sistema composto por LLMs, esse conceito é a base do trabalho: define a tarefa a ser resolvida e o tipo de modelo que a executa. Sem ele, a proposta não teria o problema que delimita seu escopo nem a fundamentação das limitações que o sistema busca contornar. Resta, então, apresentar os sistemas compostos, forma como essas LLMs são organizadas na proposta.
+
+\subsection{Sistemas compostos de inteligência artificial (\textit{Compound AI Systems})}
+
+
+Sistemas Compostos de Inteligência Artificial
+(Compound AI Systems) são sistemas que
+combinam diferentes componentes, como modelos de
+linguagem, ferramentas externas e mecanismos de
+recuperação de informações, para a realização de
+tarefas de inteligência artificial\cite{lee2025compound}. Diferentemente
+de abordagens baseadas em um único modelo, esses
+sistemas permitem organizar a execução em múltiplas
+etapas, nas quais diferentes componentes interagem
+de acordo com uma lógica de controle
+\cite{zaharia2024compound}. Nesse contexto,
+Khattab et al. \cite{khattab2024dspy} apresentam
+uma abordagem na qual programas baseados em modelos
+de linguagem são representados por módulos
+parametrizáveis, organizados em fluxos computacionais
+que permitem a otimização de seus componentes.
+
+Seguindo a formalização apresentada por
+Agrawal et al. \cite{agrawal2025gepa}, um sistema
+composto baseado em modelos de linguagem pode ser
+representado pela tupla:
+
+\begin{equation}
+    \Phi = (M, C, X, Y)
+\end{equation}
+
+\noindent
+em que $M = \langle M_1, \ldots, M_n \rangle$
+representa o conjunto de módulos de linguagem,
+$C$ define a lógica de controle responsável pela
+orquestração desses módulos, e $X$ e $Y$ representam,
+respectivamente, os esquemas globais de entrada
+e saída do sistema. Cada módulo $M_i$ é definido como:
+
+\begin{equation}
+    M_i = (\pi_i, \theta_i, X_i, Y_i)
+\end{equation}
+
+\noindent
+em que $\pi_i$ representa o prompt do módulo,
+incluindo instruções e possíveis exemplos,
+$\theta_i$ representa os parâmetros do modelo
+de linguagem utilizado, e $X_i$ e $Y_i$
+representam seus respectivos esquemas de entrada
+e saída. A lógica de controle $C$ determina como
+esses módulos são executados e como as informações
+são transmitidas entre eles, permitindo, por
+exemplo, execuções sequenciais, condicionais
+ou repetidas.
+
+Essa decomposição permite otimizar partes distintas da arquitetura, como os modelos, as instruções empregadas na tarefa, as informações que alimentam a tarefa e a decisão sobre qual módulo executar.
+
+A escolha de qual módulo acionar quando há múltiplas alternativas é, por si só, um tema amplamente discutido e conhecido como \textbf{Roteamento Dinâmico} \textit{(Dynamic Routing)}. Em essência, o roteamento define para qual modelo (ou configuração) uma requisição deve ser encaminhada, ponderando a qualidade esperada da resposta --- desde a corretude até a adequação ao contexto --- e o custo associado à chamada. Assim, a maioria dos métodos de roteamento pode ser formulada como um problema de compromisso entre custo e recompensa\cite{moslem2026dynamic}.
+
+Em síntese, esta subseção estabeleceu que um sistema composto é representado pela tupla $\Phi = (M, C, X, Y)$, na qual módulos de linguagem, cada um com prompt, parâmetros e esquemas próprios, são orquestrados por uma lógica de controle $C$, o que torna otimizáveis, separadamente, os modelos, as instruções, as informações da tarefa e a decisão sobre qual módulo executar, tratada como Roteamento Dinâmico. A proposta deste trabalho é uma instância dessa formalização, com mais de um módulo de linguagem em $M$ e, em $C$, um roteador, classificador que recebe o documento representado por embeddings e seleciona o módulo responsável pela extração. Sem a noção de sistema composto, restaria um único prompt e modelo para todo o conjunto, que, em dados heterogêneos, se torna um compromisso entre perfis distintos, e não haveria o roteador como componente explícito, de cuja probabilidade decorre a medida de incerteza usada na análise de erro. Resta definir como cada módulo é otimizado, tema da próxima subseção.
+
+\subsection{Otimização automática de prompts}
+A Engenharia de Prompts (\textit{Prompt Engineering}) consiste em um conjunto de técnicas utilizadas para orientar o comportamento de modelos de linguagem por meio da construção de instruções e exemplos, sem a necessidade de modificar os parâmetros internos do modelo. Conforme apresentado por Weng \cite{weng2023prompt}, o desempenho dessas técnicas pode variar significativamente entre diferentes modelos, tornando a elaboração de prompts um processo empírico, frequentemente dependente de experimentação e ajustes heurísticos.
+
+Nesse contexto, a otimização automática de prompts procura encontrar instruções que apresentem um desempenho melhor em um conjunto de exemplos avaliados. Em vez de editar manualmente cada instrução, o processo propõe, executa e compara alternativas, selecionando candidatas de acordo com a qualidade das respostas. Trata-se de uma forma de adaptar o comportamento do módulo sem alterar diretamente os parâmetros do modelo de linguagem.
+
+E dentre os algoritmos mais proeminentes, destaca-se o GEPA (\textit{Genetic-Pareto}). Um método de otimização automática de prompts baseado em princípios de algoritmos evolutivos e reflexão em linguagem natural \cite{agrawal2025gepa}. Diferentemente de abordagens que utilizam exclusivamente métricas numéricas para orientar a otimização, o GEPA explora informações textuais obtidas durante a execução dos modelos, como respostas geradas, trajetórias de execução e mensagens de erro. Essas informações são utilizadas por um modelo de linguagem responsável pela reflexão, que identifica possíveis causas de falhas e propõe modificações nas instruções, com o objetivo de melhorar o desempenho do sistema.
+
+O processo de otimização ocorre de maneira iterativa. Inicialmente, o GEPA avalia um conjunto de prompts candidatos em amostras de dados, coletando métricas de desempenho e informações sobre suas execuções. A partir dessas informações, um modelo de reflexão analisa os resultados e propõe uma nova versão do prompt. O candidato modificado é então avaliado em um subconjunto de exemplos e, caso apresente melhoria de desempenho, é incorporado ao conjunto de candidatos disponíveis para as próximas iterações. Esse procedimento permite que o método acumule progressivamente instruções derivadas da análise de erros e acertos observados durante a execução.
+
+A seleção dos candidatos utiliza uma estratégia baseada na dominância de Pareto, considerando o desempenho individual em diferentes exemplos de avaliação, em vez de utilizar exclusivamente uma métrica agregada. Dessa forma, o método pode preservar candidatos que apresentam bons resultados em diferentes subconjuntos de exemplos, mesmo que não sejam os melhores em termos de desempenho médio global. Além das modificações individuais, o GEPA também permite combinar instruções de diferentes candidatos, explorando melhorias complementares identificadas durante o processo evolutivo. Assim, a combinação entre reflexão em linguagem natural e seleção baseada em Pareto permite explorar diferentes estratégias de resolução de uma tarefa, buscando melhorar o desempenho com um número reduzido de avaliações do sistema.
+
+A subseção estabeleceu que a otimização automática de prompts adapta o comportamento de um módulo de linguagem sem alterar os parâmetros do modelo e que o GEPA, ao combinar reflexão em linguagem natural e seleção baseada em dominância de Pareto, busca esse ganho com um número reduzido de avaliações do sistema. Na proposta, o GEPA é o método de otimização base dos diferentes módulos do sistema, cada um especializado em casos distintos, escolha motivada pela eficiência do método \cite{agrawal2025gepa}. Sem esse conceito, a proposta não disporia de um procedimento sistemático para melhorar o desempenho de cada módulo, o que inviabilizaria o objetivo central do trabalho, que é justamente melhorar o modelo na extração de informação. Contudo, como o GEPA otimiza um único prompt para todo o conjunto, em dados heterogêneos esse prompt tende a ser um compromisso entre perfis distintos, limitação que motiva a divisão em módulos especializados e a necessidade de decidir qual deles processa cada documento, tarefa atribuída a roteadores. Como a base dos roteadores são classificadores, será preciso representar os documentos de forma vetorial para alimentá-los, tema da próxima subseção.
+
+
+
+\subsection{Representação vetorial de textos (embeddings)}
+
+Representações vetoriais de textos, ou embeddings, consistem em vetores numéricos que codificam características semânticas de unidades textuais, como sentenças e documentos. Modelos de representação textual aprendem essas características a partir de dados, permitindo mapear textos em um espaço vetorial no qual relações de similaridade semântica podem ser identificadas. O Sentence-BERT, por exemplo, utiliza redes neurais baseadas em Transformers para produzir representações que podem ser comparadas por medidas como a similaridade de cosseno \cite{reimers2019sentencebert}.
+
+Essas representações permitem a aplicação de técnicas de aprendizado de máquina sobre dados textuais. Na clusterização, algoritmos utilizam relações de proximidade entre vetores para identificar grupos de textos com características semelhantes, sem a necessidade de rótulos prévios. Na classificação supervisionada, os vetores são utilizados como atributos de entrada para modelos treinados a reconhecer padrões associados a classes previamente definidas.
+
+Em cenários com poucos exemplos rotulados, representações previamente aprendidas também podem ser utilizadas para construir classificadores. O SetFit, por exemplo, combina o ajuste de modelos de representação textual com o treinamento de um classificador sobre os embeddings produzidos, demonstrando a aplicação dessas representações em tarefas de classificação com quantidade limitada de dados rotulados \cite{tunstall2022setfit}.
+
+A subseção estabeleceu que embeddings são vetores numéricos que codificam características semânticas de textos, o que permite comparar documentos por similaridade e alimentar a classificação supervisionada, inclusive com poucos exemplos rotulados, como no SetFit \cite{tunstall2022setfit}. Na proposta, será utilizado um roteador, cujo classificador recebe o documento representado por embeddings. Sem essa representação, o classificador não teria uma entrada que expressasse as características do documento e o roteamento não poderia ser realizado; tampouco existiria a probabilidade do classificador, da qual se extrai a incerteza associada a cada documento. Essa incerteza conduz à análise de erros, tratada na próxima subseção em sua relação com algumas formas pelas quais o roteamento é realizado.
+
+
+\subsection{Análise e predição de erros em modelos de \textit{machine learning}}
+
+A análise de erros em modelos de machine learning busca caracterizar falhas e identificar padrões que não são evidentes apenas por meio de métricas agregadas de desempenho. Um modelo pode apresentar desempenho global satisfatório e, ainda assim, produzir erros sistemáticos em determinados subconjuntos de dados. A identificação desses subconjuntos, frequentemente denominados \textit{slices}, permite reconhecer características associadas a um desempenho inferior e compreender limitações do modelo \cite{eyuboglu2022domino}.
+
+A descoberta de falhas sistemáticas pode ser realizada a partir da análise conjunta das características das entradas e dos resultados produzidos pelo modelo. O DOMINO, proposto por Eyuboglu et al. \cite{eyuboglu2022domino}, utiliza representações vetoriais e um modelo probabilístico sensível a erros para identificar subconjuntos de instâncias nos quais ocorrem falhas recorrentes. Essa abordagem permite identificar grupos de exemplos com características compartilhadas e desempenho inferior ao observado no conjunto geral.
+
+Além da identificação de falhas observadas, a predição de erros (\textit{failure prediction}) busca estimar a confiabilidade das previsões de um modelo para novas instâncias. Corbière et al. \cite{corbiere2019failure} investigam esse problema por meio do aprendizado de medidas de confiança capazes de distinguir previsões corretas e incorretas. Os autores propõem estimar a probabilidade atribuída à classe verdadeira, utilizando um modelo auxiliar treinado a partir de exemplos rotulados. Essa abordagem demonstra como informações obtidas durante a avaliação de um modelo podem ser utilizadas para antecipar possíveis falhas em entradas ainda não avaliadas.
+
+Em suma, a subseção estabeleceu que métricas agregadas de desempenho podem ocultar falhas sistemáticas em subconjuntos de dados (slices) e que a predição de erros (\textit{failure prediction}) busca estimar a confiabilidade das previsões de um modelo para novas instâncias. Na proposta, esses conceitos sustentam a análise de erro, que se apoia na incerteza dada pela probabilidade do classificador do roteador de cada atributo: o objetivo é identificar em que tipos de documento o sistema erra e verificar se esses erros coincidem com os casos em que o roteador está incerto. Sem esse conceito, a avaliação ficaria restrita a métricas agregadas, que não indicariam em quais tipos de documento os módulos falham, nem se a incerteza do roteador sinaliza esses erros. A análise de erro adotada será, inicialmente, relativamente simples e baseada apenas na incerteza; havendo tempo, almeja-se avançar para uma explicabilidade dos erros a partir dessa análise. 
+
+\section{Trabalhos relacionados}
+A revisão está organizada conforme os três eixos do documento inicial: otimização de prompts e sistemas compostos, roteamento com especialização e análise de erros em LLMs. A discussão final explicita a questão ainda a ser investigada por esta proposta, sem pressupor que a originalidade já esteja demonstrada de forma exaustiva.
+
+\subsection{Otimização de sistemas compostos de IA}
+
+A otimização de sistemas compostos baseados em modelos de linguagem pode envolver diferentes estratégias, desde a modificação das instruções fornecidas aos modelos até o ajuste de seus parâmetros e a incorporação de componentes externos. Essas abordagens buscam melhorar o desempenho em tarefas específicas, mas diferem quanto aos recursos necessários, à complexidade de implementação e aos elementos do sistema que são modificados.
+
+Uma das abordagens mais acessíveis é a engenharia de prompts (\textit{prompt engineering}), que consiste na elaboração de instruções e exemplos para orientar o comportamento de modelos de linguagem sem modificar seus parâmetros. Tradicionalmente, esse processo é realizado manualmente, por meio de sucessivos ajustes e avaliações das respostas produzidas. Entretanto, a dependência de experimentação humana e a sensibilidade dos modelos à formulação das instruções motivaram o desenvolvimento de técnicas de otimização automática de prompts.
+
+Zhou et al. \cite{zhou2023ape} propõem o \textit{Automatic Prompt Engineer} (APE), que utiliza modelos de linguagem para gerar instruções candidatas e selecioná-las a partir do desempenho observado em uma tarefa. De maneira semelhante, Yang et al. \cite{yang2024opro} apresentam o \textit{Optimization by PROmpting} (OPRO), no qual um modelo de linguagem atua como otimizador, produzindo novas instruções a partir de soluções anteriores e de suas respectivas avaliações. Essas abordagens permitem explorar automaticamente diferentes formulações de instruções sem a necessidade de atualizar os parâmetros do modelo utilizado na tarefa.
+
+Em uma perspectiva voltada à otimização de sistemas com múltiplas etapas, Khattab et al. \cite{khattab2024dspy} apresentam o DSPy, um framework que permite estruturar chamadas a modelos de linguagem como módulos parametrizáveis. A abordagem separa a definição do fluxo de execução das instruções utilizadas em cada módulo e possibilita a otimização de diferentes componentes a partir de métricas de desempenho. Dessa forma, a otimização deixa de estar restrita a um prompt isolado e passa a considerar a composição de módulos que constituem o sistema.
+
+Outra estratégia é o ajuste fino (\textit{fine-tuning}), que adapta os parâmetros de um modelo previamente treinado para uma tarefa ou domínio específico. Embora essa abordagem permita modificar diretamente o comportamento do modelo, o treinamento de modelos de linguagem de grande porte pode exigir recursos computacionais significativos, especialmente em termos de memória e processamento. Para reduzir esses custos, Hu et al. \cite{hu2022lora} propõem o \textit{Low-Rank Adaptation} (LoRA), que mantém os pesos originais congelados e treina matrizes adicionais de baixa dimensão. Posteriormente, Dettmers et al. \cite{dettmers2023qlora} apresentam o QLoRA, combinando adaptação de baixa dimensão com quantização para reduzir ainda mais o consumo de memória. Apesar desses avanços, tais métodos continuam envolvendo treinamento e infraestrutura computacional compatível com o modelo e a tarefa.
+
+Uma alternativa que não exige necessariamente a modificação dos parâmetros do modelo é a geração aumentada por recuperação (\textit{Retrieval-Augmented Generation} -- RAG). Lewis et al. \cite{lewis2020rag} apresentam uma arquitetura que combina modelos generativos com mecanismos de recuperação de informações externas, permitindo incorporar evidências relevantes durante a geração. Essa abordagem pode melhorar o desempenho em tarefas que dependem de conhecimento específico ou de informações não presentes nos parâmetros do modelo. Entretanto, sua implementação envolve um sistema de recuperação de informação, cujo funcionamento pode depender de etapas como preparação e segmentação dos documentos, indexação, representação vetorial e seleção dos trechos recuperados. Gao et al. \cite{gao2024ragsurvey} discutem diferentes arquiteturas de RAG e os desafios associados à integração e otimização desses componentes, cuja complexidade pode aumentar conforme as características e a heterogeneidade das fontes de informação.
+
+Por fim, outra possibilidade de otimização consiste em selecionar dinamicamente os componentes utilizados durante a inferência. Diferentemente das abordagens anteriores, o roteamento dinâmico (\textit{dynamic routing}) permite escolher entre diferentes modelos ou estratégias de processamento conforme as características de cada entrada. Ong et al. \cite{ong2025routellm}, por exemplo, investigam o roteamento entre modelos de linguagem com diferentes capacidades e custos de execução. Essa linha de pesquisa introduz a possibilidade de adaptar o processamento às necessidades de cada instância, constituindo o tema da próxima subseção.
+
+\subsection{Roteamento dinâmico e especialização (\textit{Routing} e \textit{Mixture-of-Prompts})}
+O roteamento dinâmico envolve rotear uma entrada para um modelo mais especializado, a partir de algum criterio. O tema é explorado a fundo no \textit{survey} de Moslem e Kelleher \cite{moslem2026dynamic}. Eles apresentam uma classificação conceitual dos mecanismos de roteamento dinâmico em LLMs a partir de três dimensões: \textit{when}, \textit{what} e \textit{how}. A primeira descreve quando a decisão de roteamento ocorre, podendo ser antes, depois ou durante o processo de geração. A segunda identifica quais informações são utilizadas para orientar a decisão, como características da entrada, metadados dos modelos, respostas geradas e avaliações anteriores. Por fim, a terceira caracteriza como a decisão é realizada, incluindo abordagens heurísticas, métodos supervisionados e técnicas de aprendizado por reforço. Essa classificação permite comparar diferentes estratégias de roteamento independentemente de suas implementações específicas.
+
+À luz dessa taxonomia, uma vertente particularmente relevante concentra-se em \textit{como} induzir especialização e \textit{como} rotear instâncias para o especialista apropriado. O RouteLLM \cite{ong2025routellm} utiliza dados de preferência para decidir, a cada entrada, qual modelo acionar, buscando equilibrar qualidade e custo. No nível de instruções, o Mixture-of-Prompts \cite{wang2024mop} particiona o espaço de exemplos em regiões semânticas e aprende prompts especialistas, permitindo que um mecanismo de seleção encaminhe cada instância ao prompt mais adequado. Mais recentemente, o Adaptive-GEPA \cite{chen2026adaptivegepa} integra a otimização conjunta de programas especialistas e do roteador em um processo evolutivo. Em direção semelhante, Jin et al. \cite{jin2026adaboosting} constroem sequencialmente especialistas baseados em prompts, direcionando a aprendizagem para exemplos previamente classificados incorretamente e, assim, reforçando um esquema de especialização progressiva que pode ser combinado com roteamento.
+
+
+\subsection{Descoberta de erros sistemáticos}
+No que toca análise de erros em LLMs, o DOMINO \cite{eyuboglu2022domino} utiliza embeddings multimodais e um modelo probabilístico sensível a erros para identificar subconjuntos de dados com falhas sistemáticas no que são chamados de slices. 
+
+No contexto de extração de informação com LLMs, Han et al. \cite{han2024informationextraction} investigam os erros produzidos pelo GPT-4 e identificam sete categorias: omissão de informações presentes no texto (\textit{missing spans}), omissão de tipos associados às informações extraídas (\textit{missing types}), geração de informações não mencionadas no texto (\textit{unmentioned spans}), extração de informações não anotadas no conjunto de referência (\textit{unannotated spans}), identificação incorreta dos limites dos trechos extraídos (\textit{incorrect span offsets}), atribuição de tipos não previstos na tarefa (\textit{undefined types}) e classificação incorreta dos tipos extraídos (\textit{incorrect types}).
+
+Wu et al. \cite{wu2019errudite} propõem o Errudite, uma ferramenta interativa para análise sistemática de erros em modelos de processamento de linguagem natural. Os autores argumentam que a inspeção manual de pequenas amostras de erros pode produzir conclusões subjetivas e pouco representativas. Para enfrentar essas limitações, estabelecem três princípios: formular hipóteses precisas e reproduzíveis sobre possíveis causas dos erros, avaliar sua ocorrência em todo o conjunto de dados, incluindo exemplos corretos e incorretos, e testar explicitamente essas hipóteses por meio de modificações contrafactuais nas entradas. Essa abordagem permite investigar se determinadas características estão efetivamente associadas às falhas observadas, em vez de apenas identificar padrões recorrentes entre previsões incorretas.
+
+Por fim, Shnitzer et al. \cite{shnitzer2024large} propõem uma abordagem que utiliza os resultados de avaliações anteriores de LLMs para orientar o roteamento dinâmico entre diferentes modelos. O método utiliza conjuntos de dados de benchmarks para treinar classificadores binários que estimam a probabilidade de cada modelo produzir uma resposta correta, considerando as características da entrada. A partir dessas estimativas, o roteador seleciona o modelo com maior probabilidade de acerto, sem exigir exemplos rotulados da nova tarefa. Os resultados demonstram o potencial de utilizar padrões de acertos e erros observados para orientar a seleção de modelos em novas instâncias.
+
+
+\subsection{Análise crítica e lacunas de pesquisa}
+
+Os trabalhos apresentados demonstram diferentes abordagens para otimização de sistemas baseados em LLMs, identificação de falhas sistemáticas e roteamento dinâmico. Entretanto, observa-se uma oportunidade de investigar de forma mais integrada essas estratégias, especialmente no que diz respeito à utilização dos erros observados para orientar a construção e a otimização de sistemas compostos.
+
+Uma primeira lacuna está relacionada à integração sistemática entre análise de erros e otimização de modelos de linguagem. Em abordagens tradicionais de machine learning, a análise dos resultados de um modelo pode ser utilizada para identificar padrões de falhas, formular hipóteses sobre suas causas e orientar ajustes posteriores \cite{molnar2020interpretable}. Embora trabalhos como Errudite \cite{wu2019errudite} e DOMINO \cite{eyuboglu2022domino} apresentem métodos para investigar ou descobrir erros sistemáticos, essa análise não está necessariamente associada a um processo de otimização que utilize os padrões identificados para construir novos componentes capazes de tratar especificamente essas falhas.
+
+Outra questão diz respeito ao escopo das estratégias de otimização. Métodos de engenharia automática de prompts, como o GEPA \cite{agrawal2025gepa}, e técnicas de ajuste fino, como o LoRA \cite{hu2022lora}, podem ser utilizados para aprimorar o desempenho de um sistema em uma tarefa. O desempenho agregado, contudo, pode ocultar falhas recorrentes em subconjuntos de entradas, como mostra o trabalho sobre o DOMINO \cite{eyuboglu2022domino}. Nesse contexto, cabe investigar se os erros observados no componente original podem orientar a construção e a otimização de um componente adicional, especializado nos casos em que o primeiro apresenta maior dificuldade.
+
+Por outro lado, trabalhos sobre roteamento dinâmico demonstram a viabilidade de selecionar diferentes modelos com base nas características das entradas \cite{moslem2026dynamic}, em estimativas de dificuldade ou na probabilidade de produzir respostas corretas \cite{shnitzer2024large}. Contudo, esses trabalhos frequentemente consideram modelos previamente disponíveis, concentrando-se na decisão de qual deles utilizar. Permanece relevante investigar uma abordagem na qual a análise de erros contribua não apenas para a decisão de roteamento, mas também para a própria construção e otimização dos componentes entre os quais o sistema poderá escolher.
+
+Para tornar mais evidentes as contribuições associadas às principais partes desta proposta, foi elaborada a Tabela~\ref{tab:comparativo}, que compara os principais trabalhos relacionados à abordagem proposta, indicando quais dimensões da proposta são abordadas por cada trabalho e em que aspectos ela se diferencia.
+
+\newcommand{\cmark}{\ding{51}}
+\newcommand{\xmark}{\ding{55}}
+\newcommand{\pmark}{$\circ$}
+ 
+\begin{table}[H]
+\centering
+\caption{Comparação entre os principais trabalhos relacionados e a abordagem proposta.}
+\label{tab:comparativo}
+\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{3.6cm}>{\centering\arraybackslash}p{2.1cm} >{\centering\arraybackslash}p{2.3cm} >{\centering\arraybackslash}p{2.4cm} >{\centering\arraybackslash}p{2.6cm}@{}}
+\toprule
+\textbf{Trabalho} & \textbf{Otimização através de erro} & \textbf{Foco em erros sistemáticos} & \textbf{Roteamento calibrado} & \textbf{IE em docs longos} \\
+\midrule
+DOMINO \cite{eyuboglu2022domino}                          & \xmark & \cmark & \xmark & \xmark \\
+Shnitzer et al. \cite{shnitzer2024large}               & \xmark & \pmark & \cmark & \xmark \\
+Jin et al. \cite{jin2026adaboosting}                         & \cmark & \pmark & \xmark & \xmark \\
+Adaptive-GEPA \cite{chen2026adaptivegepa}             & \cmark & \pmark & \xmark & \xmark \\
+\midrule
+\rowcolor{gray!20}
+\textbf{Proposta}                   & \cmark & \cmark & \cmark & \cmark \\
+\bottomrule
+\end{tabular}
+ 
+\vspace{2pt}
+{\footnotesize
+\cmark~atende; \pmark~atende parcialmente; \xmark~não atende.
+}
+\end{table}
+
+
+Na Tabela~\ref{tab:comparativo}, a \textit{otimização orientada por erro} refere-se ao uso das falhas observadas nas predições de um componente para orientar a construção ou o refinamento de um componente adicional, como um prompt especializado. O \textit{roteamento calibravel} consiste em estimar, para cada entrada, um escore de propensão a erro e compará-lo com um limiar para decidir se o componente especializado deve ser acionado. Essa decisão é tomada sem recorrer a um modelo de linguagem como roteador.
+
+A análise dos trabalhos relacionados e a comparação apresentada na Tabela~\ref{tab:comparativo} indicam uma oportunidade de investigar como a análise de erros pode orientar a otimização de modelos de linguagem, a especialização de componentes e o roteamento dinâmico. No contexto da extração de informações em documentos longos, interessa compreender em que medida a integração dessas estratégias pode melhorar o desempenho em subconjuntos de documentos nos quais se observam falhas recorrentes e qual é seu efeito sobre o desempenho global da extração.
+
+
+\section{Metodologia proposta}
+% Fazer uma breve introdução
+\subsection{Visão geral da arquitetura}
+A arquitetura proposta combina três fontes de inspiração. A primeira vem
+das ideias clássicas de aprendizado de máquina, em particular da análise
+de erro guiada por um \emph{score} de propensão, que permite identificar
+onde o modelo falha~\cite{molnar2020interpretable}. A segunda é a tendência, cada
+vez mais presente em soluções baseadas em LLMs, de construir sistemas
+compostos~\cite{lee2025compound}, nos quais múltiplos módulos
+são encadeados para resolver uma tarefa. A terceira é o formalismo
+matemático do artigo GEPA~\cite{agrawal2025gepa}, que representa sistemas
+compostos de IA como uma tupla $\Phi = (M, C, X, Y)$ e fornece a notação
+sobre a qual esta proposta é construída.
+
+A arquitetura proposta ao final do processo de treinamento utilizara dois módulos de linguagem, que consistem em um modelo e um prompt, e um roteador que direciona com base na propensão a erros de extração. Inicialmente, o primeiro módulo, chamado de $M_1$, é otimizado para a tarefa de extração de informações considerando o conjunto de documentos. Seus resultados permitem identificar instâncias nas quais houve falha e fornecem os rótulos empregados na modelagem da propensão ao erro. Em seguida, um segundo módulo, $M_2$, é otimizado para documentos considerados mais difíceis. Na etapa de inferência, o componente de roteamento, $C$, decide qual dos dois módulos deve processar uma nova entrada.
+
+\begin{figure}[H]
+\centering
+\IfFileExists{figura1_clara.png}{\includegraphics[width=0.93\textwidth]{figura1_clara.png}}{\fbox{\parbox[c][3.5cm][c]{0.85\textwidth}{\centering Espaço reservado para a figura original \texttt{figura1.png}\\(não enviada junto aos documentos)}}}
+\caption{Fase de inferência.}
+\label{fig:arquitetura-geral}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\IfFileExists{figura_2_clara.png}{\includegraphics[width=0.93\textwidth]{figura_2_clara.png}}{\fbox{\parbox[c][3.5cm][c]{0.85\textwidth}{\centering Espaço reservado para a figura original \texttt{figura2.png}\\(não enviada junto aos documentos)}}}
+\caption{Fase de treinamento dos módulos.}
+\label{fig:arquitetura-adaptativa}
+\end{figure}
+
+\subsection{Treino do Módulo I}
+Em relação à metodologia, inicialmente, será executada a etapa 1 da Figura \ref{fig:arquitetura-adaptativa}, na qual se utiliza como otimizador base a técnica GEPA (\textit{Genetic-Pareto}) para otimizar o prompt do módulo I de extração de informações, buscando maximizar seu desempenho em um conjunto de documentos. Os resultados dessa etapa serão utilizados como referência para avaliar o desempenho da abordagem proposta e identificar documentos em que o modelo apresenta falhas de extração.
+
+O prompt do módulo I é utilizado para se obter os labels que indicam sucesso na tarefa de extração. Os acertos e erros de cada documento, ilustrados como sinal de erro na Figura \ref{fig:arquitetura-adaptativa}, serão utilizados tanto na identificação de erros quanto na comparação de desempenho com o sistema total que reúne os dois módulos. Dessa forma, mantém-se a otimização inicial como uma etapa necessária à obtenção do sinal de erro que orienta as etapas seguintes.
+
+\subsection{Modelagem da propensão ao erro}
+\subsubsection{Geração de embeddings e definição de rótulos}
+A partir desses resultados, serão utilizadas representações vetoriais (embeddings) dos documentos e técnicas de classificação supervisionada para desenvolver um modelo capaz de estimar a propensão a erros de extração, o que corresponde à etapa 2 da Figura \ref{fig:arquitetura-adaptativa} e ao bloco Classificador da Figura \ref{fig:arquitetura-geral}. Sem uma representação por embeddings, se tornaria inviável alimentar o classificador com documentos, que é o principal componente do roteador. Durante os experimentos, serão testadas diferentes configurações de embeddings, assim como os próprios embeddings. Os resultados de erro ou acerto do prompt do $M_1$ serão utilizados como rótulos de treinamento, permitindo que o classificador aprenda a identificar características dos documentos associadas a uma maior probabilidade de falha.
+
+Nesse arranjo, os atributos dos documentos para os quais o módulo I produziu respostas corretas e aqueles para os quais houve falhas constituem as classes para um modelo de classificação binária. Seja $\mathcal{D} = \{d_1, \dots, d_N\}$ o conjunto de documentos e
+$\mathcal{A} = \{a_1, \dots, a_n\}$ o conjunto de atributos a serem extraídos. Os índices $i \in \{1, \dots, N\}$ e
+$k \in \{1, \dots, n\}$ identificam, respectivamente, o documento e o atributo.
+Para cada documento $d_i$, seja
+\begin{equation}
+    \mathbf{x}_i = \phi(d_i) \in \mathbb{R}^m
+\end{equation}
+sua representação vetorial (embedding) de dimensão $m$, em que $\phi$ é o
+modelo de embeddings utilizado. Para cada par $(d_i, a_k)$, denota-se por
+$\hat{y}_{i,k}$ o valor extraído pelo Módulo I (prompt global) e por
+$y_{i,k}^{*}$ o valor de referência (\textit{gold}). Para cada atributo $a_k \in \mathcal{A}$, define-se um rótulo binário de erro
+no nível de atributo:
+\begin{equation}
+    e_{i,k} = 1\left[\, \hat{y}_{i,k} \neq y_{i,k}^{*} \,\right] \in \{0,1\},
+\end{equation}
+em que $\hat{y}_{i,k}$ é o valor extraído pelo Módulo I para o atributo $a_k$ no
+documento $d_i$, e $y_{i,k}^{*}$ é o valor de referência correspondente. Dessa
+forma, cada documento $d_i$ é associado a $n$ rótulos independentes, um por
+atributo, e não a um único rótulo agregado. Um documento em que três atributos
+foram extraídos corretamente e um incorretamente não é, portanto, tratado como
+``errado'', mas sim como positivo para o atributo com falha e negativo para os
+demais.
+
+
+A tarefa de classificação toma como entrada a representação do documento em embeddings e procura estimar sua associação com o sinal de erro observado na execução anterior. Portanto, para cada atributo $a_k$, treina-se um classificador binário
+$f_k : \mathbb{R}^m \to [0,1]$ que estima
+\begin{equation}
+    p_k(\mathbf{x}_i) = P\left(e_{i,k} = 1 \mid \mathbf{x}_i\right).
+\end{equation}
+
+\subsubsection{Classificação supervisionada}
+A classificação supervisionada é o mecanismo previsto para estimar a propensão ao erro de novos documentos e, além disso, constitui o componente central do roteador, como pode ser visto no bloco do classificador da Figura \ref{fig:arquitetura-geral}. A proposta também admite analisar se as representações vetoriais evidenciam agrupamentos de documentos com comportamento semelhante, de modo a investigar a separabilidade mencionada na primeira pergunta de pesquisa. Essa análise exploratória não substitui, por si só, a avaliação do classificador utilizado no roteamento.
+
+Os detalhes de representação, algoritmo e parâmetros deverão ser apresentados junto às configurações experimentais, após a definição e avaliação dos experimentos correspondentes.
+
+\subsection{Treino do Módulo II}
+Posteriormente, na etapa 3 da Figura \ref{fig:arquitetura-adaptativa}, será empregado novamente o GEPA para otimizar um segundo prompt, especializado nos documentos identificados como mais propensos a erros, o que resulta no Módulo de Linguagem II da Figura \ref{fig:arquitetura-geral}. Dessa forma, busca-se investigar se a otimização direcionada a esse subconjunto permite melhorar o desempenho da extração em documentos para os quais o prompt global apresenta maiores dificuldades.
+
+A diferença entre os dois módulos estará, inicialmente, no conjunto de instâncias que orienta a otimização das instruções: a etapa de treino do $M_1$ considera o conjunto de documentos, enquanto a etapa especializada é direcionada ao subconjunto de maior dificuldade identificado a partir dos erros do primeiro módulo. Essa comparação permitirá examinar a segunda pergunta de pesquisa sem introduzir outro método de otimização como requisito inicial. Além disso, o ganho do módulo II sobre os documentos difíceis é o que sustenta o benefício do sistema composto da Figura \ref{fig:arquitetura-geral}: sem ele, o roteamento não traria melhora em relação ao módulo I isolado.
+
+\subsection{Roteamento dinâmico adaptativo}
+Os dois módulos otimizados serão integrados por meio de um mecanismo de roteamento adaptativo, no qual um classificador supervisionado estimará a propensão a erros de extração em cada novo documento e determinará o módulo responsável por seu processamento. Documentos com menor propensão a erros serão encaminhados ao módulo original, enquanto aqueles com maior propensão serão direcionados ao módulo especializado.
+
+A política de roteamento será definida por um limiar aplicado à pontuação de propensão a erro estimada pelo classificador, no bloco Classificador da Figura \ref{fig:arquitetura-geral}. Esse limiar será calibrado experimentalmente, com o objetivo de maximizar o desempenho global do sistema, e sua definição ocorrerá na etapa de treinamento, após a calibração dos dois módulos, realizada depois da etapa 3 da Figura \ref{fig:arquitetura-adaptativa}. O limiar é importante porque funciona como uma regra explícita, baseada na propensão do classificador, para definir qual módulo irá processar o documento.
+\subsection{Particionamento dos dados e etapas de treinamento}
+\label{sec:particionamento}
+
+A metodologia proposta é sequencial: o roteador depende das extrações do primeiro módulo, o segundo módulo depende das decisões do roteador, e o limiar de roteamento final depende dos dois módulos já treinados. Essa cadeia de dependências só produz uma estimativa de desempenho interpretável se nenhum conjunto usado para avaliação ou ajuste tiver participado do treinamento de algum componente. Por isso, esta subseção descreve como o conjunto de documentos é particionado, em que ordem cada componente é construído e quais cuidados evitam vazamento de informação entre as etapas.
+
+%--------------------------------------------------------------------
+\subsubsection{Notação}
+\label{sec:particionamento-notacao}
+
+Nesta subseção, o Módulo de Linguagem~I e o Módulo de Linguagem~II, descritos nas Seções~4.2 e~4.4, são designados por $M_1$ e $M_2$, respectivamente. Todo o procedimento descrito nesta subseção é executado por atributo: para cada atributo a ser extraído, constroem-se de forma independente um módulo base ($M_1$), um módulo especializado ($M_2$) e um roteador ($C$), de modo que o sistema final contém um conjunto desses três componentes por atributo. Os documentos são particionados uma única vez, e as partições são compartilhadas entre os atributos; o que varia de um atributo para outro são os rótulos de erro, os limiares e o subconjunto $D_3$. Por simplicidade de notação, o índice do atributo é omitido a partir daqui. O Quadro~\ref{tab:componentes} resume os componentes e os conjuntos de dados envolvidos.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Componentes e conjuntos de dados do esquema de particionamento.}
+  \label{tab:componentes}
+  \small
+  \begin{tabular}{@{}l l >{\raggedright\arraybackslash}p{0.62\textwidth}@{}}
+    \toprule
+    \textbf{Símbolo} & \textbf{Tipo} & \textbf{Descrição} \\
+    \midrule
+    $M_1$ & Módulo & Módulo base, otimizado para a extração do atributo sobre o conjunto geral de documentos \\
+    $M_2$ & Módulo & Módulo especializado em documentos propensos a erro, otimizado sobre $D_3$ \\
+    $C$ & Roteador & Classificador (Seção~4.3.1) que estima a propensão ao erro do $M_1$ a partir da representação vetorial do documento \\
+    $L_{\text{treino}}$ & Limiar & Valor aplicado à propensão ao erro estimada por $C$ para obter $D_3$, usado no treinamento do $M_2$ \\
+    $L_{\text{rot}}$ & Limiar & Valor final do limiar de roteamento, ajustado em $D_{2,\text{val}}$ com $M_1$ e $M_2$ já treinados \\
+    $D_1$ & Dados & Conjunto de treinamento do $M_1$, com um subconjunto \textit{hold-out} para validação \\
+    $D_2^{*}$ & Dados & Conjunto destinado ao roteador, antes das extrações do $M_1$ e da avaliação de erro \\
+    $D_2$ & Dados & $D_2^{*}$ após as extrações do $M_1$, com rótulos de erro ou acerto obtidos por comparação com as referências \\
+    $D_{2,\text{val}}$ & Dados & Parte de $D_2$ reservada para validar o roteador e ajustar os limiares (hold-out ou out-of-fold) \\
+    $D_3$ & Dados & Subconjunto de $D_1$ selecionado por $C$ e $L_{\text{treino}}$, usado para otimizar o $M_2$ \\
+    $D_t$ & Dados & Conjunto de avaliação final de todo o sistema \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+O roteador $C$ corresponde ao classificador definido na Seção~4.3.1, que estima $p(x_i) = P(e_i = 1 \mid x_i)$, em que $e_i$ é o rótulo de erro do $M_1$ para o atributo considerado (Equação~4). Essa probabilidade é a pontuação sobre a qual os limiares são aplicados: o atributo do documento $d_i$ é extraído pelo $M_2$ quando $p(x_i)$ é maior ou igual ao limiar, e pelo $M_1$ caso contrário. Como o roteamento é feito por atributo, um mesmo documento pode ter alguns atributos extraídos pelo $M_1$ e outros pelo $M_2$.
+
+%--------------------------------------------------------------------
+\subsubsection{Partição dos dados}
+\label{sec:particionamento-particao}
+
+O conjunto de documentos rotulados é dividido em partes mutuamente disjuntas: $D_1$, $D_2^{*}$ (com seu subconjunto $D_{2,\text{val}}$) e $D_t$. Cada parte tem uma função distinta, e nenhum documento pertence a mais de uma delas:
+
+\begin{itemize}
+  \item $D_1$ é usado na otimização do $M_1$, com um subconjunto hold-out reservado para a validação. Nele o $M_1$ é ajustado, de modo que seus erros sobre esses documentos tendem a ser subestimados.
+  \item $D_2^{*}$ é o conjunto sobre o qual se obtém o sinal de erro. Por ser disjunto de $D_1$, os erros do $M_1$ em $D_2^{*}$ refletem seu comportamento em documentos inéditos, e é esse comportamento que o roteador deve aprender a prever.
+  \item $D_{2,\text{val}}$ é a parte de $D_2$ reservada para validar o roteador e ajustar os limiares. Ele não participa do treinamento de $C$, seja por hold-out, seja por validação cruzada em que cada documento é pontuado por um classificador que não o viu (out-of-fold). Também não participa da otimização de $M_1$ nem de $M_2$.
+  \item $D_t$ é o conjunto de avaliação final e só é utilizado na última etapa, para medir o desempenho do sistema completo. Nenhuma decisão de projeto, de treinamento ou de ajuste de limiar usa $D_t$.
+\end{itemize}
+
+O conjunto $D_3$ é um subconjunto de $D_1$. A seleção desse subconjunto não se baseia nos erros do $M_1$ sobre $D_1$, que seriam enviesados pelo fato de o $M_1$ ter sido otimizado nesses mesmos documentos. Ela se baseia na propensão ao erro $p(x_i)$ produzida por $C$, que foi treinado com erros observados em documentos fora de $D_1$. Dessa forma, o $M_2$ é especializado em documentos de $D_1$ com características semelhantes às dos documentos em que o $M_1$ falha quando avaliado em dados inéditos. Como os rótulos de erro são independentes entre atributos (Equação~4), um mesmo documento pode pertencer ao $D_3$ de alguns atributos e não ao de outros. As proporções de cada partição, a estratégia de validação de $D_{2,\text{val}}$ e o tratamento da variabilidade entre partições serão documentados na seção de experimentos.
+
+%--------------------------------------------------------------------
+\subsubsection{Procedimento de treinamento}
+\label{sec:particionamento-procedimento}
+
+O sistema é construído, para cada atributo, em oito etapas sequenciais, cada uma consumindo os artefatos da anterior. As etapas são executadas de forma independente para cada atributo, e os conjuntos de componentes resultantes são combinados na avaliação final:
+
+\begin{enumerate}
+  \item \textbf{Otimização do $M_1$.} O $M_1$ é otimizado com $D_1$ por meio do GEPA para a extração do atributo e validado no subconjunto hold-out de $D_1$.
+  \item \textbf{Extração em $D_2^{*}$.} O $M_1$ processa os documentos de $D_2^{*}$. A comparação entre as extrações e as referências produz os rótulos de erro ou acerto $e_i$ (Equação~4), e $D_2^{*}$ passa a ser $D_2$.
+  \item \textbf{Treinamento do roteador.} $C$ é treinado em $D_2$, exceto em $D_{2,\text{val}}$, para prever $e_i$ a partir da representação vetorial do documento.
+  \item \textbf{Definição de $L_{\text{treino}}$.} O limiar $L_{\text{treino}}$ é obtido sobre $D_{2,\text{val}}$ como o valor que maximiza a revocação (\textit{recall}) na detecção dos documentos em que o $M_1$ erra.
+  \item \textbf{Formação de $D_3$.} $C$ e $L_{\text{treino}}$ são aplicados a $D_1$, e os documentos cuja propensão ao erro $p(x_i)$ é maior ou igual ao limiar formam $D_3$ (Equação~\ref{eq:d3}).
+  \item \textbf{Otimização do $M_2$.} O $M_2$ é otimizado com $D_3$ por meio do GEPA, com a separação interna entre instâncias de treinamento e de validação que o método requer.
+  \item \textbf{Definição de $L_{\text{rot}}$.} Com o $M_2$ treinado, a política de roteamento (Equação~\ref{eq:roteamento}) é aplicada a $D_{2,\text{val}}$ para uma série de valores de $L$, e $L_{\text{rot}}$ é o valor que otimiza a métrica de desempenho do sistema (Equação~\ref{eq:lrot}).
+  \item \textbf{Montagem e avaliação.} Com $M_1$, $M_2$, $C$ e $L_{\text{rot}}$ de cada atributo, o sistema completo é avaliado em $D_t$, e cada atributo é extraído pelo módulo indicado pelo seu roteador. O resultado é comparado à execução isolada do $M_1$, que constitui o \textit{baseline} desta proposta (Seção~\ref{sec:metricas}).
+\end{enumerate}
+
+As equações citadas nas etapas 5, 7 e 8 são:
+
+\begin{equation}
+  D_3 = \{\, d_i \in D_1 : p(x_i) \ge L_{\text{treino}} \,\}
+  \label{eq:d3}
+\end{equation}
+
+\begin{equation}
+  r_L(d_i) =
+  \begin{cases}
+    M_2, & p(x_i) \ge L \\
+    M_1, & p(x_i) < L
+  \end{cases}
+  \label{eq:roteamento}
+\end{equation}
+
+\begin{equation}
+  L_{\text{rot}} = \operatorname*{arg\,max}_{L}\; \mu\big(r_L;\, D_{2,\text{val}}\big)
+  \label{eq:lrot}
+\end{equation}
+
+em que $\mu$ denota a métrica de extração do atributo, definida na seção de experimentos.
+
+%--------------------------------------------------------------------
+\subsubsection{O papel dos limiares}
+\label{sec:particionamento-limiares}
+
+O limiar cumpre duas funções distintas, e tratá-las como uma só criaria uma dependência circular. Ele determina a composição de $D_3$ e, portanto, o próprio $M_2$, no treinamento. Na inferência, decide qual módulo extrai o atributo de cada documento. Contudo, o valor que maximiza o desempenho só pode ser medido depois que o $M_2$ existe. Propõe-se, então, separar os dois usos:
+
+\begin{itemize}
+  \item $L_{\text{treino}}$ define quais documentos de $D_1$ formam $D_3$. Existem várias formas de obter um valor inicial. Na avaliação inicial deste trabalho, adota-se o limiar que maximiza a revocação em $D_{2,\text{val}}$, de modo que o maior número possível de exemplos em que o $M_1$ falharia seja encaminhado ao $M_2$.
+  \item $L_{\text{rot}}$ decide o roteamento do sistema final. É ajustado depois que o $M_2$ está treinado, em um conjunto que nem o $M_1$ nem o $M_2$ viram ($D_{2,\text{val}}$), medindo o desempenho do sistema.
+\end{itemize}
+
+Duas limitações dessa escolha devem ser reconhecidas. A primeira é que o desempenho do $M_1$ pode variar conforme a seleção do conjunto utilizado em sua otimização, o que se propaga ao sinal de erro e a todas as etapas subsequentes. A segunda é que maximizar uma métrica isolada não leva necessariamente ao melhor desempenho do $M_2$. Um critério mais adequado poderia ser identificado por meio de um processo de busca ou de uma série de experimentos comparativos. Nesta proposta, a maximização da revocação é adotada como ponto de partida para a obtenção de $L_{\text{treino}}$, e outras formas de definição, inclusive um processo de busca, serão avaliadas ao longo do projeto.
+
+Em síntese, o esquema de particionamento separa os dados em conjuntos disjuntos, de modo que cada etapa utiliza apenas o que foi produzido pelas anteriores e o conjunto de avaliação final permanece reservado até o fim. Dessa forma, evita-se o vazamento de informação entre as etapas, e a partir desse esquema, com os dados utilizados conforme descrito, é possível implementar a metodologia proposta.
+
+
+\section{Experimentos iniciais}
+Esta seção tem como objetivo apresentar as configurações gerais adotadas na condução dos experimentos, os dados e descrever os experimentos iniciais realizados e seus respectivos resultados. Por fim, são discutidas as principais  conclusões obtidas a partir desses resultados, visando direcionar as próximas etapas da pesquisa.
+
+\subsection{Configuração experimental Geral}
+Os experimentos foram conduzidos em um ambiente computacional local, equipado com um processador Intel Core i7-9750H, com 6 núcleos físicos e 12 threads, frequência base de 2,60 GHz e máxima de 4,50 GHz, e 64 GiB de memória RAM nominal. A máquina dispõe ainda de uma GPU NVIDIA GeForce GTX 1660 Ti, com 6 GiB de memória dedicada (VRAM), utilizando o driver NVIDIA versão 575.57.08. O sistema operacional utilizado foi o Ubuntu Linux 20.04.
+
+O desenvolvimento foi realizado em Python 3.10.13, por meio de scripts e notebooks Jupyter. Para o gerenciamento das dependências e dos ambientes virtuais, utilizou-se a ferramenta uv, permitindo o isolamento das bibliotecas e a organização do ambiente de desenvolvimento.
+
+Todas as etapas de processamento computacional, incluindo a geração de embeddings e o treinamento dos modelos de classificação, foram executadas localmente. A única exceção foi a inferência dos modelos de linguagem de grande porte (LLMs), realizada remotamente por meio do serviço Ollama Cloud.
+
+\subsection{Dados Utilizados}
+Nesta etapa, os dados utilizados nos experimentos são provenientes dos conjuntos disponibilizados pelo trabalho \textit{Kleister}, de Stanisławek et al. \cite{stanislawek2021kleister}. O trabalho disponibiliza dois conjuntos de dados distintos: o \textit{Kleister NDA}, composto por 540 contratos de confidencialidade (\textit{Non-Disclosure Agreements}), e o \textit{Kleister Charity}, constituído por 2.788 relatórios anuais e financeiros de instituições de caridade britânicas. Ambos são voltados à tarefa de extração de informações em documentos, permitindo avaliar os métodos propostos em diferentes tipos de documentos e contextos de extração.
+
+A escolha do Kleister decorre de três características que o aproximam do problema investigado neste trabalho. A primeira é a extensão dos documentos: os contratos do Kleister NDA somam 3.229 páginas, cerca de seis por documento, e os relatórios do Kleister Charity somam 61.643 páginas, cerca de 22 por documento \cite{stanislawek2021kleister}. Cada documento corresponde, assim, a uma entrada de milhares de tokens, na qual o valor de um atributo pode ocorrer em qualquer ponto do texto, o que reproduz o cenário de documentos longos em que a robustez das LLMs ainda é limitada \cite{xu2024dlue}.
+
+A segunda característica é a heterogeneidade estrutural. Os contratos de confidencialidade são redigidos livremente por cada parte, sem um modelo fixo, de modo que a mesma informação pode aparecer em cláusulas, posições e redações diferentes de um documento para outro. Os relatórios financeiros, por sua vez, combinam texto corrido, tabelas e demonstrativos em \textit{layouts} que variam de uma instituição para outra, e o conjunto reúne tanto documentos digitalizados quanto documentos nato-digitais \cite{stanislawek2021kleister}. Essa variabilidade é a condição que a hipótese central deste trabalho pressupõe: para que os erros de extração se associem a características dos documentos, é necessário que os documentos de um mesmo conjunto difiram entre si de forma relevante.
+
+A terceira característica é tratar-se de um \textit{benchmark} consolidado para a extração de informações em documentos complexos. O Kleister foi publicado em uma conferência da área de análise de documentos, possui anotações realizadas por humanos, partições predefinidas de treinamento, validação e teste e resultados de referência reportados no artigo original \cite{stanislawek2021kleister}, o que oferece uma base documentada e reprodutível para a condução e a avaliação dos experimentos.
+
+Outros conjuntos de dados recorrentes na literatura de extração de informações em documentos não reúnem essas características. O SROIE \cite{huang2019sroie} e o CORD \cite{park2019cord} são compostos por recibos, e o FUNSD \cite{jaume2019funsd}, por formulários: documentos curtos, em geral de uma única página, nos quais os campos de interesse seguem uma organização visual relativamente regular. Nesses conjuntos, a variação entre documentos é reduzida, e há menos espaço para que um prompt único deixe de atender a subconjuntos específicos. No Kleister, a combinação de documentos longos e estruturalmente diversos favorece o surgimento de subconjuntos com comportamentos distintos, que são o objeto da predição de erros e do roteamento propostos. A Tabela~\ref{tab:kleister_datasets} resume as entidades anotadas em cada conjunto.
+
+\begin{table}[htbp]
+\centering
+\caption{Resumo das entidades dos conjuntos de dados Kleister NDA e Kleister Charity.}
+\label{tab:kleister_datasets}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llrrrrl}
+\toprule
+\textbf{Entidade} &
+\textbf{Tipo geral} &
+\textbf{Total} &
+\textbf{Valores} &
+\textbf{Média por} &
+\textbf{Média de tokens} &
+\textbf{Exemplo de valor} \\
+&
+\textbf{da entidade} &
+\textbf{de ocorrências} &
+\textbf{únicos} &
+\textbf{documento (*)} &
+\textbf{por entidade (*)} &
+\textbf{anotado} \\
+\midrule
+
+\multicolumn{7}{c}{\textit{Kleister NDA (540 documentos)}} \\
+\midrule
+party            & ORG/PER  & 1.035 & 912   & 19,74 & 1,62 & Ajinomoto Althea Inc. \\
+jurisdiction     & LOCATION & 531   & 37    & 1,05  & 1,21 & New York \\
+effective\_date  & DATE     & 400   & 370   & 1,95  & 3,10 & 2005-07-03 \\
+term             & DURATION & 194   & 22    & 1,03  & 2,77 & P12M \\
+
+\midrule
+\multicolumn{7}{c}{\textit{Kleister Charity (2.788 documentos)}} \\
+\midrule
+post\_town       & ADDRESS  & 2.692 & 501   & 1,12  & 1,06 & BURY \\
+postcode         & ADDRESS  & 2.717 & 1.511 & 1,12  & 1,99 & BL9 0NP \\
+street\_line     & ADDRESS  & 2.414 & 1.353 & 1,12  & 2,52 & 42-47 MINORIES \\
+charity\_name    & ORG      & 2.778 & 1.600 & 13,80 & 3,67 & Mad Theatre Company \\
+charity\_number  & NUMBER   & 2.763 & 1.514 & 2,47  & 1,00 & 1143209 \\
+report\_date     & DATE     & 2.776 & 129   & 10,58 & 2,96 & 2016-09-30 \\
+income           & AMOUNT   & 2.741 & 2.726 & 1,95  & 1,01 & 109370.00 \\
+spending         & AMOUNT   & 2.731 & 2.712 & 2,03  & 1,01 & 90174.00 \\
+
+\bottomrule
+\end{tabular}%
+}
+
+\vspace{0.2cm}
+\begin{minipage}{\textwidth}
+\footnotesize
+\textit{Nota:} (*) Valores calculados com base na anotação manual
+de trechos de texto. Fonte: Adaptado de Stanisławek et al. \cite{stanislawek2021kleister}.
+\end{minipage}
+
+\end{table}
+\subsection{Protocolo de avaliação e métricas}
+\label{sec:metricas}
+A fim de tornar o trabalho mais direcionado ao objetivo principal, inicialmente somente o GEPA será utilizado como método de otimização de base. A tarefa considerada é a de extração de informação, e os dados utilizados serão apenas conjuntos de documentos rotulados por humanos, com artigos publicados que atestam seus padrões de anotação, como o Kleister, descrito na seção anterior.
+
+A avaliação terá como comparação principal o desempenho do sistema composto por dois prompts e roteamento adaptativo em relação à execução isolada do prompt global otimizado, que constitui o baseline. Os resultados de erro ou acerto também serão utilizados para analisar a qualidade da separação dos documentos e o comportamento do mecanismo de roteamento. Como a distribuição entre acertos e erros é fortemente desbalanceada em diversos atributos, a acurácia não é adotada como métrica principal: o desempenho da extração é reportado por precisão, revocação e F1, como no artigo original do Kleister \cite{stanislawek2021kleister}, e a classificação do sinal de erro é avaliada também pelo Macro-F1, que pondera igualmente as classes de acerto e de erro. A configuração detalhada das métricas, das proporções de particionamento e dos parâmetros será consolidada à medida que os experimentos avançarem.
+
+
+\subsection{Desempenho do Modelo com Prompt Otimizado}
+Este experimento foi conduzido com o objetivo de avaliar o desempenho do GEPA, adotado como a primeira opção de otimizador base nesta pesquisa.
+
+O prompt inicial, denominado na documentação como prompt base, foi o seguinte:
+
+\begin{tcolorbox}[
+    colback=white,
+    colframe=black,
+    boxrule=0.6pt,
+    arc=0mm,
+    left=3mm,
+    right=3mm,
+    top=2mm,
+    bottom=2mm
+]
+\small
+\ttfamily
+Extract the requested information from the provided document text.
+
+\medskip
+Rules:
+
+- Use only information explicitly supported by the document text.
+
+- Do not infer unsupported values.
+
+- Return a concise normalized value.
+
+- If the attribute cannot be determined, return nan.
+\end{tcolorbox}
+
+Para a execução dos experimentos, foram utilizados dois modelos de linguagem: o \texttt{gemma4:31b}, responsável pela tarefa de extração de informações (\textit{task model}), e o \texttt{nemotron-3-nano:30b}, utilizado como modelo de reflexão (\textit{reflection model}) durante o processo de otimização dos prompts pelo GEPA.
+
+As configurações do otimizador foram mantidas próximas aos valores padrão da implementação, com destaque para o parâmetro \texttt{max\_metric\_calls=1300}, que estabelece um limite de 1.300 chamadas à função de avaliação durante o processo de busca. Esse parâmetro permite controlar o esforço computacional empregado na otimização, sem determinar diretamente a quantidade de candidatos ou iterações realizadas.
+
+A métrica adotada para orientar a otimização foi a acurácia exata (exact match accuracy), que avalia a proporção de extrações cujos valores correspondem exatamente aos valores de referência anotados no conjunto de dados.
+
+Os resultados obtidos após a otimização dos prompts pelo GEPA são apresentados nas Tabelas \ref{tab:resultados_nda} e \ref{tab:resultados_charity}, separados por conjunto de dados e atributo. Para cada atributo, são apresentadas a acurácia, a precisão (\textit{precision}), a revocação (\textit{recall}) e o F1 obtidos no conjunto de teste, permitindo observar o desempenho do modelo otimizado em documentos não utilizados durante a otimização. A última linha de cada tabela apresenta a média macro, isto é, a média simples entre os atributos.
+
+A última coluna apresenta o ganho de F1, em pontos percentuais, obtido pelo \textit{prompt} otimizado em relação ao \textit{prompt} inicial, sem otimização, avaliado no mesmo conjunto de teste.
+
+Nesse cálculo, uma extração correta conta como verdadeiro positivo; um valor predito incorreto conta simultaneamente como falso positivo e falso negativo; um valor predito para um atributo sem anotação conta como falso positivo; e a ausência de predição para um atributo anotado conta como falso negativo. Casos em que o atributo não está anotado e o modelo retorna \textit{nan} não entram no cálculo.
+
+\begin{table}[htbp]
+\centering
+\caption{Desempenho por atributo no conjunto de teste do Kleister NDA. A última coluna indica o ganho de F1, em pontos percentuais, em relação ao \textit{prompt} sem otimização.}
+\label{tab:resultados_nda}
+
+\begin{tabular}{lccccc}
+\toprule
+\textbf{Atributo} & \textbf{Acurácia} & \textbf{Precision} & \textbf{Recall} & \textbf{F1} & \textbf{Ganho F1 (p.p.)} \\
+\midrule
+jurisdiction     & 97,6\% & 98,7\% & 97,4\% & 98,1\% & +33,6 \\
+term             & 92,8\% & 86,5\% & 94,1\% & 90,1\% & +90,1 \\
+effective\_date  & 90,4\% & 90,8\% & 95,2\% & 92,9\% & +88,2 \\
+party            & 71,1\% & 71,1\% & 71,1\% & 71,1\% & +71,1 \\
+\midrule
+\textbf{Média (macro)} & 88,0\% & 86,8\% & 89,4\% & \textbf{88,1\%} & \textbf{+70,8} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+\begin{table}[htbp]
+\centering
+\caption{Desempenho por atributo no conjunto de teste do Kleister Charity. A última coluna indica o ganho de F1, em pontos percentuais, em relação ao \textit{prompt} sem otimização.}
+\label{tab:resultados_charity}
+
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lccccc}
+\toprule
+\textbf{Atributo} & \textbf{Acurácia} & \textbf{Precision} & \textbf{Recall} & \textbf{F1} & \textbf{Ganho F1 (p.p.)} \\
+\midrule
+charity\_number                         & 90,9\% & 98,8\% & 90,9\% & 94,6\% & +94,6 \\
+report\_date                            & 88,9\% & 95,1\% & 88,9\% & 91,9\% & +91,4 \\
+address\_post\_town                     & 84,8\% & 91,5\% & 86,5\% & 88,9\% & +9,0 \\
+spending\_annually\_in\_british\_pounds & 69,8\% & 79,1\% & 69,8\% & 74,2\% & +73,7 \\
+address\_postcode                       & 69,3\% & 74,4\% & 69,5\% & 71,8\% & +71,6 \\
+income\_annually\_in\_british\_pounds   & 68,4\% & 78,2\% & 68,4\% & 73,0\% & +72,5 \\
+charity\_name                           & 53,9\% & 57,0\% & 53,9\% & 55,4\% & +53,8 \\
+address\_street\_line                   & 48,9\% & 51,6\% & 52,8\% & 52,2\% & +51,7 \\
+\midrule
+\textbf{Média (macro)}                  & 71,8\% & 78,2\% & 72,6\% & \textbf{75,3\%} & \textbf{+64,8} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+Os resultados evidenciam uma variação no desempenho entre os atributos avaliados. No Kleister NDA, atributos como \texttt{jurisdiction} apresentam F1 elevado, mas também baixa ocorrência de erros, o que limita a margem de melhoria e torna esses atributos pouco informativos para a predição do sinal de erro. Por outro lado, o atributo \texttt{party} permanece em 71,1\% de F1 e, no Kleister Charity, o F1 macro é de 75,3\%, com atributos como \texttt{charity\_name} (55,4\%) e \texttt{address\_street\_line} (52,2\%) próximos de metade de extrações incorretas. Esses resultados indicam que, mesmo após a otimização pelo GEPA, um prompt único ainda deixa de atender parcelas relevantes dos documentos, o que motiva a abordagem proposta neste trabalho.
+
+\subsection{Predição do sinal de erro a partir de embeddings}
+O objetivo deste experimento foi iniciar a investigação da primeira pergunta de pesquisa (PQ1), avaliando diferentes estratégias de segmentação textual (\textit{chunking}) e representação vetorial (embeddings) dos documentos. Essas representações foram utilizadas como variáveis explicativas de modelos de classificação supervisionada, buscando identificar documentos com maior propensão a erros na tarefa de extração de informações.
+
+O experimento foi conduzido sobre o atributo \texttt{address\_street\_line} do conjunto Kleister Charity, atributo de menor acurácia de teste do \textit{prompt} otimizado (48,9\%, Tabela~\ref{tab:resultados_charity}). Nesse experimento, a classe positiva corresponde ao \textbf{acerto} da extração e a classe negativa, ao erro, convenção inversa à da Equação~4. O conjunto de teste do classificador contém 88 documentos, dos quais 43 (48,9\%) são acertos e 45 (51,1\%) são erros, proporção que reflete a acurácia do modelo de extração nesse atributo, sem reamostragem ou balanceamento.
+
+Para a condução do experimento, o \textit{pipeline} de processamento e classificação foi organizado em quatro etapas sequenciais:
+
+\begin{enumerate}
+    \item \textbf{Criação de \textit{chunks} (\textit{Chunk Creation}):} segmentação dos documentos em unidades textuais menores, de modo a adequar seu conteúdo aos limites de contexto dos modelos de embedding.
+
+    \item \textbf{Vetorização dos chunks (\textit{Embedding Chunks}):} conversão de cada segmento textual em uma representação vetorial densa, utilizando modelos de embedding.
+
+    \item \textbf{Agregação dos chunks (\textit{Chunk Aggregation}):} combinação das representações vetoriais dos segmentos pertencentes a um mesmo documento, produzindo um único vetor representativo.
+
+    \item \textbf{Classificação dos documentos (\textit{Document Classification}):} utilização das representações vetoriais agregadas para treinar classificadores supervisionados capazes de distinguir documentos nos quais o modelo de extração apresentou acerto daqueles nos quais houve erro.
+\end{enumerate}
+
+Ao final do processo, cada documento passou a ser representado por um único vetor, associado a uma classificação predita de acerto ou erro e a um escore de probabilidade de acerto, cujo complemento expressa a propensão ao erro.
+
+Na etapa de segmentação, foram avaliados quatro tamanhos fixos de chunks: 128, 254, 512 e 1024 tokens. Esses tamanhos foram selecionados para investigar o efeito da granularidade textual sobre a qualidade das representações, considerando também os diferentes limites de contexto dos modelos utilizados. Não foram empregadas técnicas de sobreposição (\textit{overlap}) entre segmentos nem estratégias de segmentação semântica.
+
+A segmentação é indispensável para o all-MiniLM-L6-v2, cuja janela de 256 tokens cobriria apenas o trecho inicial de cada documento. Para o BGE-M3, com janela de 8.192 tokens, ela não é necessária para a maior parte dos documentos do Kleister Charity. Como mostra a Figura~\ref{fig:charity_tokens}, a mediana é de 3.185 tokens por documento. A distribuição, contudo, apresenta cauda longa: o terceiro quartil é de 8.546 tokens, o máximo chega a 29.925, e cerca de um quarto dos documentos excede o limite de contexto do modelo. Para esses documentos, a representação do documento completo implicaria truncamento e, portanto, a perda de trechos nos quais o valor do atributo pode ocorrer.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.75\textwidth]{charity_tokens.png}
+    \caption{Distribuição da quantidade de tokens por documento no Kleister Charity.}
+    \label{fig:charity_tokens}
+\end{figure}
+
+Neste experimento inicial, optou-se por manter o mesmo \textit{pipeline} para ambos os modelos, com a agregação das representações dos segmentos por média, a fim de obter um primeiro indicativo da viabilidade da predição do sinal de erro. Reconhece-se, porém, que essa agregação pode diluir a informação estrutural do documento. Por isso, as próximas etapas avaliarão a representação do documento completo no BGE-M3, recorrendo à segmentação apenas para os documentos que excedam a janela de contexto.
+Para a vetorização, foram utilizados dois modelos de embedding: o all-MiniLM-L6-v2 e o BGE-M3, selecionados por apresentarem diferentes capacidades de processamento de contexto e dimensionalidades de representação. O primeiro possui uma janela de contexto de 256 tokens e produz vetores de 384 dimensões, enquanto o segundo suporta até 8.192 tokens e produz vetores de 1.024 dimensões. As características dos modelos estão sintetizadas na Tabela~\ref{tab:modelos_embedding}.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Características dos modelos de embedding utilizados}
+    \label{tab:modelos_embedding}
+    \begin{tabular}{llcc}
+        \toprule
+        \textbf{Modelo} &
+        \textbf{Arquitetura} &
+        \textbf{Dimensão} &
+        \textbf{Janela de contexto} \\
+        \midrule
+        all-MiniLM-L6-v2 & MiniLM (Transformer) & 384 & 256 tokens \\
+        BGE-M3 & XLM-RoBERTa (Transformer) & 1024 & 8.192 tokens \\
+        \bottomrule
+    \end{tabular}
+  
+\end{table}
+
+Por fim, foram avaliadas duas abordagens de classificação supervisionada: regressão logística e \textit{k-Nearest Neighbors} (KNN) combinado com \textit{Neighborhood Components Analysis} (NCA), utilizadas para aprender uma transformação das representações vetoriais antes da classificação. Em ambas as abordagens, os hiperparâmetros foram ajustados por meio de busca em grade (\textit{Grid Search}), visando identificar as configurações com melhor desempenho na tarefa de predição de erros.
+
+
+A Tabela~\ref{tab:resultados_classificacao} apresenta os resultados obtidos na classificação do sinal de erro, considerando diferentes combinações de modelos de embedding, tamanhos de chunk e classificadores. Observa-se que a combinação do all-MiniLM-L6-v2, com chunks de 254 tokens e classificador NCA + KNN, apresentou os melhores resultados de acurácia, F1 e Macro-F1, todos de 70,45\%. Por outro lado, o bge-m3, com chunks de 1024 tokens e o mesmo classificador, obteve os maiores valores de precisão (72,22\%) e AUC (73,13\%).
+
+A regressão logística apresentou \textit{recall} de 100\% em todas as configurações, acompanhado de valores inferiores de precisão e acurácia, indicando uma tendência a classificar as instâncias como pertencentes à classe positiva, isto é, como acertos: dos 45 erros do conjunto de teste, apenas 3 ou 4 foram identificados. Esse comportamento é evidenciado pelo Macro-F1, que pondera igualmente as duas classes e fica em torno de 40\% para a regressão logística, contra valores entre 59\% e 70\% para o NCA + KNN. De modo geral, os resultados preliminares sugerem que as representações vetoriais dos documentos contêm informações relevantes para a predição do sinal de erro, embora o desempenho ainda apresente limitações e varie conforme a configuração adotada.
+
+
+
+\begin{table}[htbp]
+\centering
+\caption{Resultados da classificação do sinal de erro no atributo \texttt{address\_street\_line} do Kleister Charity para diferentes modelos de embedding, tamanhos de chunk e classificadores. A classe positiva corresponde ao acerto da extração; Precisão, Recall e F1 referem-se a essa classe, e o Macro-F1 é a média do F1 das classes de acerto e de erro.}
+\label{tab:resultados_classificacao}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{ll l c c c c c c}
+\toprule
+\textbf{Embedding} & \textbf{Chunk} & \textbf{Classificador} &
+\textbf{Precisão} & \textbf{Recall} & \textbf{Acurácia} &
+\textbf{F1} & \textbf{Macro-F1} & \textbf{AUC} \\
+\midrule
+all-MiniLM-L6-v2 & 128  & Logistic Regression & 51,19\% & \textbf{100,00\%} & 53,41\% & 67,72\% & 42,02\% & 59,59\% \\
+all-MiniLM-L6-v2 & 128  & NCA + KNN           & 62,22\% & 65,12\% & 63,64\% & 63,64\% & 63,64\% & 67,11\% \\
+all-MiniLM-L6-v2 & 254  & Logistic Regression & 51,19\% & \textbf{100,00\%} & 53,41\% & 67,72\% & 42,02\% & 57,98\% \\
+all-MiniLM-L6-v2 & 254  & NCA + KNN           & 68,89\% & 72,09\% & \textbf{70,45\%} & \textbf{70,45\%} & \textbf{70,45\%} & 67,75\% \\
+\midrule
+bge-m3            & 512  & Logistic Regression & 50,59\% & \textbf{100,00\%} & 52,27\% & 67,19\% & 39,84\% & 58,09\% \\
+bge-m3            & 512  & NCA + KNN           & 57,45\% & 62,79\% & 59,09\% & 60,00\% & 59,07\% & 63,36\% \\
+bge-m3            & 1024 & Logistic Regression & 50,59\% & \textbf{100,00\%} & 52,27\% & 67,19\% & 39,84\% & 59,48\% \\
+bge-m3            & 1024 & NCA + KNN           & \textbf{72,22\%} & 60,47\% & 69,32\% & 65,82\% & 68,99\% & \textbf{73,13\%} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+
+\subsection{Discussão preliminar}
+Apesar do caráter preliminar dos experimentos realizados, os resultados obtidos fornecem indícios favoráveis à continuidade da pesquisa. Inicialmente, observou-se que o GEPA apresentou um bom desempenho na otimização de prompts, alcançando alcançando valores elevados de F1 para determinados atributos, mesmo em documentos pouco estruturados e com poucos ajustes em sua configuração. Entretanto, os resultados também evidenciaram que, apesar desse desempenho, ainda existem erros e oportunidades de melhoria.
+
+A partir dos atributos que apresentaram maior margem para melhoria, buscou-se investigar a possibilidade de distinguir os documentos com base no sinal de erro do modelo, isto é, identificar aqueles para os quais a extração foi correta ou incorreta. Os experimentos iniciais de classificação apresentaram resultados promissores em algumas configurações, sugerindo que as representações vetoriais dos documentos podem conter informações relevantes para essa distinção.
+
+Dessa forma, os resultados obtidos até o momento sustentam a continuidade da investigação proposta. A possibilidade de identificar documentos com maior propensão a erros, mesmo quando processados por um prompt previamente otimizado, abre espaço para o desenvolvimento de estratégias de especialização e roteamento adaptativo. Embora ainda seja necessário verificar se essa abordagem produz ganhos efetivos na extração de informações, os resultados preliminares indicam a viabilidade de avançar na direção dos objetivos estabelecidos nesta pesquisa.
+
+
+\clearpage
+\section{Conclusão e cronograma}
+\subsection{Considerações finais}
+Este trabalho propõe uma abordagem adaptativa para a extração de informações em documentos, buscando identificar falhas sistemáticas de modelos de linguagem e utilizar essa informação para orientar a especialização de prompts e o roteamento dinâmico de documentos, visando melhorar o desempenho global da extração.
+
+Os dois experimentos iniciais apresentaram resultados promissores. O primeiro evidenciou a capacidade do GEPA de alcançar bons resultados com poucos ajustes, embora ainda exista margem para melhorias. O segundo demonstrou indícios de que é possível distinguir documentos com base no sinal de erro do modelo, utilizando suas representações vetoriais e técnicas de classificação supervisionada.
+
+Embora ainda sejam necessárias avaliações mais abrangentes, esses resultados fornecem evidências preliminares favoráveis à viabilidade da proposta e justificam a continuidade da investigação, especialmente quanto à especialização de prompts e à avaliação dos ganhos proporcionados pelo roteamento adaptativo.
+
+\subsection{Trabalhos futuros e próximos passos}
+Como próximos passos, pretende-se avançar na implementação e avaliação da arquitetura proposta, inicialmente investigando a capacidade do GEPA de especializar um segundo prompt a partir dos documentos em que o modelo inicial apresentou erros. Em seguida, serão implementadas e avaliadas diferentes estratégias de roteamento, buscando verificar seus impactos no desempenho global da extração.
+
+Também serão realizados experimentos com diferentes configurações de embeddings, chunking e classificadores, visando aprimorar a predição do sinal de erro. Posteriormente, pretende-se avaliar a generalização da abordagem em diferentes conjuntos de documentos não estruturados e heterogêneos, além de investigar sua aplicação com outros métodos de otimização.
+
+Por fim, será explorada a possibilidade de utilizar as representações e os classificadores desenvolvidos para identificar e explicar padrões de erro, contribuindo para uma maior compreensão das limitações dos modelos de extração.
+
+\subsection{Cronograma de atividades}
+A Tabela~\ref{tab:cronograma} apresenta uma organização preliminar das atividades previstas após a qualificação. Os períodos são relativos e deverão ser substituídos pelas datas acordadas com a orientação e com o calendário do programa.
+
+
+\begin{table}[htbp]
+\centering
+\caption{Cronograma de atividades previstas para a conclusão da pesquisa.}
+\label{tab:cronograma}
+
+\renewcommand{\arraystretch}{1.6}
+\setlength{\tabcolsep}{5pt}
+
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{|p{5.5cm}|*{12}{c|}}
+\hline
+\textbf{Atividade} &
+\textbf{M1} & \textbf{M2} & \textbf{M3} &
+\textbf{M4} & \textbf{M5} & \textbf{M6} &
+\textbf{M7} & \textbf{M8} & \textbf{M9} &
+\textbf{M10} & \textbf{M11} & \textbf{M12} \\
+\hline
+
+Revisão e consolidação da pesquisa pós-EQM
+& X & X & & & & & & & & & & \\ \hline
+
+Especialização em erros
+& & X & X & & & & & & & & & \\ \hline
+
+Melhorias na predição de falhas
+& & & X & X & & & & & & & & \\ \hline
+
+Calibração e estratégias de roteamento
+& & & & X & X & & & & & & & \\ \hline
+
+Testes com outras técnicas de otimização
+& & & & & X & X & & & & & & \\ \hline
+
+Preparação do artigo
+& & & & & & X & X & & & & & \\ \hline
+
+Avaliação de explicabilidade
+& & & & & & & X & X & & & & \\ \hline
+
+Testes com outros conjuntos de dados
+& & & & & & & & X & X & X & & \\ \hline
+
+Avaliação comparativa e compilação final de resultados
+& & & & & & & & & X & X & X & \\ \hline
+
+Redação e preparação da defesa
+& & & & & & & & & & X & X & X \\ \hline
+
+\end{tabular}%
+}
+
+\renewcommand{\arraystretch}{1}
+
+\end{table}
+
+
+
+% \begin{table}[htbp]
+% \centering
+% \caption{Cronograma de atividades previstas para a conclusão da pesquisa.}
+% \label{tab:cronograma}
+
+% \renewcommand{\arraystretch}{1.8}
+% \setlength{\tabcolsep}{4pt}
+
+% \resizebox{\textwidth}{!}{%
+% \begin{tabular}{|>{\centering\arraybackslash}m{5.5cm}|*{12}{c|}}
+% \hline
+
+% \textbf{Atividade} &
+% \shortstack{\textbf{M1}\\dez. 2026} &
+% \shortstack{\textbf{M2}\\jan. 2027} &
+% \shortstack{\textbf{M3}\\fev. 2027} &
+% \shortstack{\textbf{M4}\\mar. 2027} &
+% \shortstack{\textbf{M5}\\abr. 2027} &
+% \shortstack{\textbf{M6}\\mai. 2027} &
+% \shortstack{\textbf{M7}\\jun. 2027} &
+% \shortstack{\textbf{M8}\\jul. 2027} &
+% \shortstack{\textbf{M9}\\ago. 2027} &
+% \shortstack{\textbf{M10}\\set. 2027} &
+% \shortstack{\textbf{M11}\\out. 2027} &
+% \shortstack{\textbf{M12}\\nov. 2027} \\
+% \hline
+
+% Revisão e consolidação da pesquisa pós-EQM
+% & $\bullet$ & $\bullet$ & & & & & & & & & & \\ \hline
+
+% Especialização em erros
+% & & $\bullet$ & $\bullet$ & & & & & & & & & \\ \hline
+
+% Melhorias na predição de falhas
+% & & & $\bullet$ & $\bullet$ & & & & & & & & \\ \hline
+
+% Calibração e estratégias de roteamento
+% & & & & $\bullet$ & $\bullet$ & & & & & & & \\ \hline
+
+% Testes com outras técnicas de otimização
+% & & & & & $\bullet$ & $\bullet$ & & & & & & \\ \hline
+
+% Preparação do artigo
+% & & & & & & $\bullet$ & $\bullet$ & & & & & \\ \hline
+
+% Avaliação de explicabilidade
+% & & & & & & & $\bullet$ & $\bullet$ & & & & \\ \hline
+
+% Testes com outros conjuntos de dados
+% & & & & & & & & $\bullet$ & $\bullet$ & $\bullet$ & & \\ \hline
+
+% Avaliação comparativa e compilação final
+% & & & & & & & & & $\bullet$ & $\bullet$ & $\bullet$ & \\ \hline
+
+% Redação e preparação da defesa
+% & & & & & & & & & & $\bullet$ & $\bullet$ & $\bullet$ \\ \hline
+
+% \end{tabular}%
+% }
+
+% \renewcommand{\arraystretch}{1}
+
+% \end{table}
+
+
+
+
+
+
+\renewcommand{\refname}{Referências}
+\begin{thebibliography}{99}
+
+\bibitem{zhao2026llmsurvey}
+ZHAO, W. X. et al.
+A Survey of Large Language Models.
+\textit{Frontiers of Computer Science},
+v. 20, n. 12, art. 2012627, 2026.
+DOI: \url{https://doi.org/10.1007/s11704-026-60308-3}.
+
+\bibitem{stanislawek2021kleister}
+STANISŁAWEK, Tomasz et al. Kleister: Key Information Extraction Datasets Involving Long Documents with Complex Layouts. In: \textit{International Conference on Document Analysis and Recognition (ICDAR)}. Springer, 2021. Disponível em: \url{https://arxiv.org/abs/2105.05796}.
+
+\bibitem{xu2024generativeie}
+XU, D. et al.
+Large language models for generative information extraction:
+a survey.
+\textit{Frontiers of Computer Science},
+v. 18, n. 6, art. 186357, 2024.
+DOI: \url{https://doi.org/10.1007/s11704-024-40555-y}.
+
+\bibitem{xu2024dlue}
+XU, R.; LIN, H.; GUAN, X.; SUN, Y.; SUN, L.
+DLUE: Benchmarking Document Language Understanding.
+In: \textit{Proceedings of the 23rd Chinese National
+Conference on Computational Linguistics}.
+Taiyuan, China, 2024. p. 1257--1269.
+Disponível em:
+\url{https://aclanthology.org/2024.ccl-1.97/}.
+
+\bibitem{lee2025compound}
+LEE, Yu-Ang et al. \textit{Compound AI Systems Optimization: A Survey of Methods, Challenges, and Future Directions}. 2025. arXiv:2506.08234. Disponível em: \url{https://arxiv.org/abs/2506.08234}.
+
+\bibitem{zaharia2024compound}
+ZAHARIA, M. et al.
+The Shift from Models to Compound AI Systems.
+\textit{Berkeley Artificial Intelligence Research
+(BAIR) Blog}, 2024.
+Disponível em:
+\url{https://bair.berkeley.edu/blog/2024/02/18/compound-ai-systems/}.
+
+\bibitem{khattab2024dspy}
+KHATTAB, O. et al.
+DSPy: Compiling Declarative Language Model Calls
+into State-of-the-Art Pipelines.
+In: \textit{International Conference on Learning
+Representations (ICLR)}, 2024.
+Disponível em:
+\url{https://arxiv.org/abs/2310.03714}.
+
+\bibitem{agrawal2025gepa}
+AGRAWAL, Lakshya A. et al. \textit{GEPA: Reflective Prompt Evolution Can Outperform Reinforcement Learning}. 2025. arXiv:2507.19457. Disponível em: \url{https://arxiv.org/abs/2507.19457}.
+
+\bibitem{moslem2026dynamic}
+MOSLEM, Y.; KELLEHER, J. D.
+Dynamic Model Routing and Cascading for Efficient LLM Inference: A Survey.
+\textit{Transactions on Machine Learning Research (TMLR)}, 2026.
+Disponível em:
+\url{https://arxiv.org/abs/2603.04445}.
+
+\bibitem{weng2023prompt}
+WENG, L.
+Prompt Engineering.
+\textit{Lil'Log}, 2023.
+Disponível em:
+\url{https://lilianweng.github.io/posts/2023-03-15-prompt-engineering/}.
+
+\bibitem{reimers2019sentencebert}
+REIMERS, Nils; GUREVYCH, Iryna. \textit{Sentence-BERT: Sentence Embeddings using Siamese BERT-Networks}. In: Proceedings of EMNLP-IJCNLP. 2019. Disponível em: \url{https://aclanthology.org/D19-1410/}.
+
+\bibitem{tunstall2022setfit}
+TUNSTALL, Lewis et al. \textit{Efficient Few-Shot Learning Without Prompts}. 2022. arXiv:2209.11055. Disponível em: \url{https://arxiv.org/abs/2209.11055}.
+
+\bibitem{eyuboglu2022domino}
+EYUBOGLU, Sabri et al. \textit{Domino: Discovering Systematic Errors with Cross-Modal Embeddings}. In: International Conference on Learning Representations (ICLR). 2022. Disponível em: \url{https://arxiv.org/abs/2203.14960}.
+
+\bibitem{corbiere2019failure}
+CORBIÈRE, C. et al.
+Addressing Failure Prediction by Learning Model Confidence.
+\textit{Advances in Neural Information Processing Systems},
+v. 32, 2019.
+Disponível em:
+\url{https://arxiv.org/abs/1910.04851}.
+
+\bibitem{zhou2023ape}
+ZHOU, Y. et al.
+Large Language Models Are Human-Level Prompt Engineers.
+\textit{International Conference on Learning Representations (ICLR)}, 2023.
+Disponível em:
+\url{https://arxiv.org/abs/2211.01910}.
+
+\bibitem{yang2024opro}
+YANG, C. et al.
+Large Language Models as Optimizers.
+\textit{International Conference on Learning Representations (ICLR)}, 2024.
+Disponível em:
+\url{https://arxiv.org/abs/2309.03409}.
+
+\bibitem{hu2022lora}
+HU, E. J. et al.
+LoRA: Low-Rank Adaptation of Large Language Models.
+\textit{International Conference on Learning Representations (ICLR)}, 2022.
+Disponível em:
+\url{https://arxiv.org/abs/2106.09685}.
+
+\bibitem{dettmers2023qlora}
+DETTMERS, T. et al.
+QLoRA: Efficient Finetuning of Quantized LLMs.
+\textit{Advances in Neural Information Processing Systems}, v. 36, 2023.
+Disponível em:
+\url{https://arxiv.org/abs/2305.14314}.
+
+\bibitem{lewis2020rag}
+LEWIS, P. et al.
+Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks.
+\textit{Advances in Neural Information Processing Systems}, v. 33, 2020.
+Disponível em:
+\url{https://arxiv.org/abs/2005.11401}.
+
+\bibitem{gao2024ragsurvey}
+GAO, Y. et al.
+Retrieval-Augmented Generation for Large Language Models: A Survey.
+\textit{arXiv preprint arXiv:2312.10997}, 2024.
+Disponível em:
+\url{https://arxiv.org/abs/2312.10997}.
+
+\bibitem{ong2025routellm}
+ONG, I. et al.
+RouteLLM: Learning to Route LLMs from Preference Data.
+\textit{International Conference on Learning Representations (ICLR)}, 2025.
+Disponível em:
+\url{https://arxiv.org/abs/2406.18665}.
+
+\bibitem{wang2024mop}
+WANG, Ruochen et al. \textit{One Prompt is not Enough: Automated Construction of a Mixture-of-Expert Prompts}. In: International Conference on Machine Learning (ICML). 2024. Disponível em: \url{https://arxiv.org/abs/2407.00256}.
+
+\bibitem{chen2026adaptivegepa}
+CHEN, Tianyu et al. \textit{Adaptive-GEPA: Make Your Harness Fit Heterogeneous Requests}. 2026. arXiv:2609.38762. Disponível em: \url{https://arxiv.org/abs/2609.38762}.
+
+\bibitem{jin2026adaboosting}
+JIN, Seokhee et al. \textit{AdaBoosting Text Prompts for Vision-Language Models}. 2026. arXiv:2607.00684. Disponível em: \url{https://arxiv.org/abs/2607.00684}.
+
+\bibitem{han2024informationextraction}
+HAN, R. et al.
+An Empirical Study on Information Extraction using Large Language Models.
+\textit{arXiv preprint arXiv:2305.14450}, 2024.
+Disponível em:
+\url{https://arxiv.org/abs/2305.14450}.
+
+\bibitem{wu2019errudite}
+WU, T. et al.
+Errudite: Scalable, Reproducible, and Testable Error Analysis.
+\textit{Proceedings of the 57th Annual Meeting of the Association for Computational Linguistics},
+p. 747--763, 2019.
+Disponível em:
+\url{https://aclanthology.org/P19-1073/}.
+
+\bibitem{shnitzer2024large}
+SHNITZER, T. et al.
+Large Language Model Routing with Benchmark Datasets.
+\textit{First Conference on Language Modeling (COLM)}, 2024.
+Disponível em:
+\url{https://openreview.net/forum?id=Zb0ajZ7vAt}.
+
+\bibitem{molnar2020interpretable}
+MOLNAR, Christoph.
+\textit{Interpretable Machine Learning}.
+Lulu.com, 2020.
+Disponível em: \url{https://christophm.github.io/interpretable-ml-book/}.
+
+\bibitem{brinkmann2024extractgpt}
+BRINKMANN, A.; SHRAGA, R.; BIZER, C.
+ExtractGPT: Exploring the Potential of Large Language Models for Product Attribute Value Extraction.
+In: \textit{Information Integration and Web Intelligence (iiWAS 2024)}.
+Lecture Notes in Computer Science, v. 15342. Springer, 2025. p. 38--52.
+Disponível em: \url{https://arxiv.org/abs/2310.12537}.
+
+\bibitem{sclar2024sensitivity}
+SCLAR, M.; CHOI, Y.; TSVETKOV, Y.; SUHR, A.
+Quantifying Language Models' Sensitivity to Spurious Features in Prompt Design or: How I learned to start worrying about prompt formatting.
+\textit{International Conference on Learning Representations (ICLR)}, 2024.
+Disponível em: \url{https://arxiv.org/abs/2310.11324}.
+
+\bibitem{huang2019sroie}
+HUANG, Z. et al.
+ICDAR2019 Competition on Scanned Receipt OCR and Information Extraction.
+In: \textit{International Conference on Document Analysis and Recognition (ICDAR)}, 2019.
+Disponível em: \url{https://arxiv.org/abs/2103.10213}.
+
+\bibitem{park2019cord}
+PARK, S. et al.
+CORD: A Consolidated Receipt Dataset for Post-OCR Parsing.
+In: \textit{Workshop on Document Intelligence at NeurIPS 2019}, 2019.
+Disponível em: \url{https://openreview.net/forum?id=SJl3z659UH}.
+
+\bibitem{jaume2019funsd}
+JAUME, G.; EKENEL, H. K.; THIRAN, J.-P.
+FUNSD: A Dataset for Form Understanding in Noisy Scanned Documents.
+In: \textit{International Conference on Document Analysis and Recognition Workshops (ICDARW)}, 2019.
+Disponível em: \url{https://arxiv.org/abs/1905.13538}.
+
+\bibitem{liu2023prompt}
+LIU, P. et al.
+Pre-train, Prompt, and Predict: A Systematic Survey of Prompting Methods in Natural Language Processing.
+\textit{ACM Computing Surveys}, v. 55, n. 9, art. 195, 2023.
+DOI: \url{https://doi.org/10.1145/3560815}.
+
+\bibitem{brown2020fewshot}
+BROWN, T. B. et al.
+Language Models are Few-Shot Learners.
+\textit{Advances in Neural Information Processing Systems}, v. 33, 2020.
+Disponível em: \url{https://arxiv.org/abs/2005.14165}.
+
+\bibitem{dong2024icl}
+DONG, Q. et al.
+A Survey on In-context Learning.
+In: \textit{Proceedings of the 2024 Conference on Empirical Methods in Natural Language Processing (EMNLP)}, 2024.
+Disponível em: \url{https://arxiv.org/abs/2301.00234}.
+
+\bibitem{wei2023chatie}
+WEI, X. et al.
+\textit{Zero-Shot Information Extraction via Chatting with ChatGPT}.
+2023. arXiv:2302.10205.
+Disponível em: \url{https://arxiv.org/abs/2302.10205}.
+
+\bibitem{agrawal2022clinical}
+AGRAWAL, M. et al.
+Large Language Models are Few-Shot Clinical Information Extractors.
+In: \textit{Proceedings of the 2022 Conference on Empirical Methods in Natural Language Processing (EMNLP)}, 2022.
+Disponível em: \url{https://arxiv.org/abs/2205.12689}.
+
+\end{thebibliography}
+\end{document}
