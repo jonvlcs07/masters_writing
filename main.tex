@@ -205,6 +205,7 @@ A Extração de Informação em documentos apresenta desafios associados à exte
 
 Esta subseção estabeleceu que as LLMs são competitivas na AVE, mas sensíveis à construção de prompts e limitadas diante de documentos longos e complexos. Como a proposta trata da extração de valores de atributos em documentos heterogêneos e adota uma arquitetura composta por LLMs, esse conceito é a base do trabalho: define a tarefa a ser resolvida e o tipo de modelo que a executa. Sem ele, a proposta não teria o problema que delimita seu escopo nem a fundamentação das limitações que a arquitetura busca contornar. Resta, então, apresentar os sistemas compostos, forma como essas LLMs são organizadas na proposta.
 
+\clearpage
 \subsection{Sistemas compostos de inteligência artificial (\textit{Compound AI Systems})}
 
 
@@ -264,6 +265,7 @@ A escolha de qual módulo de linguagem acionar quando há múltiplas alternativa
 
 Em síntese, esta subseção estabeleceu que um sistema composto é representado pela tupla $\Phi = (M, C, X, Y)$, na qual módulos de linguagem, cada um com prompt, parâmetros e esquemas próprios, são orquestrados por uma lógica de controle $C$, o que torna otimizáveis, separadamente, os modelos, as instruções, as informações da tarefa e a decisão sobre qual módulo de linguagem executar, tratada como Roteamento Dinâmico. A proposta deste trabalho é uma instância dessa formalização, com mais de um módulo de linguagem em $M$ e, em $C$, um roteador, classificador que recebe o documento representado por embeddings e seleciona o módulo de linguagem responsável pela extração. Sem a noção de sistema composto, restaria um único prompt e modelo para todo o conjunto, que, em dados heterogêneos, se torna um compromisso entre perfis distintos, e não haveria o roteador como componente explícito, de cuja probabilidade decorre a medida de incerteza usada na análise de erro. Resta definir como cada módulo de linguagem é otimizado, tema da próxima subseção.
 
+\clearpage
 \subsection{Otimização automática de prompts}
 A Engenharia de Prompts (\textit{Prompt Engineering}) consiste em um conjunto de técnicas utilizadas para orientar o comportamento de modelos de linguagem por meio da construção de instruções e exemplos, sem a necessidade de modificar os parâmetros internos do modelo. Conforme apresentado por Weng \cite{weng2023prompt}, o desempenho dessas técnicas pode variar significativamente entre diferentes modelos, tornando a elaboração de prompts um processo empírico, frequentemente dependente de experimentação e ajustes heurísticos.
 
@@ -279,6 +281,7 @@ A subseção estabeleceu que a otimização automática de prompts adapta o comp
 
 
 
+\clearpage
 \subsection{Representação vetorial de textos (embeddings)}
 
 Representações vetoriais de textos, ou embeddings, consistem em vetores numéricos que codificam características semânticas de unidades textuais, como sentenças e documentos. Modelos de representação textual aprendem essas características a partir de dados, permitindo mapear textos em um espaço vetorial no qual relações de similaridade semântica podem ser identificadas. O Sentence-BERT, por exemplo, utiliza redes neurais baseadas em Transformers para produzir representações que podem ser comparadas por medidas como a similaridade de cosseno \cite{reimers2019sentencebert}.
@@ -290,6 +293,7 @@ Em cenários com poucos exemplos rotulados, representações previamente aprendi
 A subseção estabeleceu que embeddings são vetores numéricos que codificam características semânticas de textos, o que permite comparar documentos por similaridade e alimentar a classificação supervisionada, inclusive com poucos exemplos rotulados, como no SetFit \cite{tunstall2022setfit}. Na proposta, será utilizado um roteador, cujo classificador recebe o documento representado por embeddings. Sem essa representação, o classificador não teria uma entrada que expressasse as características do documento e o roteamento não poderia ser realizado; tampouco existiria a probabilidade do classificador, da qual se extrai a incerteza associada a cada documento. Essa incerteza conduz à análise de erros, tratada na próxima subseção em sua relação com algumas formas pelas quais o roteamento é realizado.
 
 
+\clearpage
 \subsection{Análise e predição de erros em modelos de \textit{machine learning}}
 
 A análise de erros em modelos de machine learning busca caracterizar falhas e identificar padrões que não são evidentes apenas por meio de métricas agregadas de desempenho. Um modelo pode apresentar desempenho global satisfatório e, ainda assim, produzir erros sistemáticos em determinados subconjuntos de dados. A identificação desses subconjuntos, frequentemente denominados \textit{slices}, permite reconhecer características associadas a um desempenho inferior e compreender limitações do modelo \cite{eyuboglu2022domino}.
