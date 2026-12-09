@@ -130,22 +130,11 @@ Melhorar a extração em documentos heterogêneos, considerando as falhas que o 
 Métodos existentes oferecem caminhos parciais para identificar e tratar os documentos em que um modelo falha. Métodos de descoberta de erros sistemáticos, como o DOMINO~\cite{eyuboglu2022domino}, identificam \textit{a posteriori} subconjuntos com desempenho inferior, mas não associam essa identificação a um processo de otimização que produza componentes capazes de tratar essas falhas. Métodos de roteamento dinâmico, por sua vez, encaminham cada entrada a um entre vários modelos ou configurações~\cite{ong2025routellm,shnitzer2024large}, mas escolhem entre alternativas previamente disponíveis, sem que os erros observados orientem a sua construção. O problema tratado neste trabalho consiste, portanto, em melhorar a extração de informações nos subconjuntos de documentos em que um prompt otimizado tende a falhar, sem conhecer esses subconjuntos previamente e sem degradar o desempenho nos demais documentos.
 
 \subsection{Hipótese Central e Perguntas de pesquisa}
-A hipótese central deste trabalho é que os erros de extração de um módulo de
-linguagem previamente otimizado não ocorrem ao acaso: associam-se a
+A hipótese central deste trabalho é que os erros de extração de um módulo de linguagem previamente otimizado não ocorrem ao acaso: associam-se a
 características dos documentos que podem ser capturadas por representações
-vetoriais (\textit{embeddings}). Essa associação permite:
+vetoriais (\textit{embeddings}). Espera-se, assim, que seja possível predizer, acima do acaso, a propensão ao erro de extração em novos documentos; que um segundo módulo de linguagem seja otimizado de forma a superar o primeiro nos documentos mais propensos ao erro; e, por fim, que, por meio dos dois módulos de linguagem e de um roteamento de documentos, o desempenho agregado seja maior do que utilizando somente o primeiro módulo.
 
-\begin{itemize}[leftmargin=2em]
-  \item \textbf{H1:} predizer a propensão ao erro de novos documentos acima do acaso;
-  \item \textbf{H2:} otimizar um segundo módulo de linguagem que supere o primeiro no subconjunto de maior propensão;
-  \item \textbf{H3:} combiná-los por roteamento, de modo que o desempenho global supere o do módulo de linguagem único otimizado com orçamento equivalente.
-\end{itemize}
-
-Dessa forma, essas hipóteses conduzem às seguintes perguntas de pesquisa, que
-este trabalho busca responder. A Figura~\ref{fig:framework} apresenta uma
-visão geral da abordagem proposta, e cada pergunta corresponde a um de seus
-componentes: as três primeiras correspondem, respectivamente, a H1, H2 e H3, e
-a quarta estende a investigação à generalização da abordagem.
+Para validar essa hipótese, este trabalho investiga as seguintes perguntas de pesquisa:
 
 \begin{figure}[!htbp]
   \centering
