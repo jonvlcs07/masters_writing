@@ -136,20 +136,20 @@ vetoriais (\textit{embeddings}). Espera-se, assim, que seja possível predizer, 
 
 Para validar essa hipótese, este trabalho investiga as seguintes perguntas de pesquisa:
 
-\begin{figure}[!htbp]
-  \centering
-  \includegraphics[width=\textwidth]{figura_pesquisa.png}
-  \caption{Visão geral da arquitetura proposta na etapa de inferência. Um
-  preditor de propensão ao erro, baseado em embeddings, estima a
-  probabilidade de o Módulo~I errar em um novo documento (PQ1). Um roteador
-  encaminha documentos de alta propensão ao Módulo~II, otimizado para esse
-  subconjunto (PQ2), e os demais ao Módulo~I. O critério de roteamento
-  determina o desempenho global (PQ3).}
-  \label{fig:framework}
-\end{figure}
+% \begin{figure}[!htbp]
+%   \centering
+%   \includegraphics[width=\textwidth]{figura_pesquisa.png}
+%   \caption{Visão geral da arquitetura proposta na etapa de inferência. Um
+%   preditor de propensão ao erro, baseado em embeddings, estima a
+%   probabilidade de o Módulo~I errar em um novo documento (PQ1). Um roteador
+%   encaminha documentos de alta propensão ao Módulo~II, otimizado para esse
+%   subconjunto (PQ2), e os demais ao Módulo~I. O critério de roteamento
+%   determina o desempenho global (PQ3).}
+%   \label{fig:framework}
+% \end{figure}
 
 \textbf{PQ1:} É possível separar documentos com base na propensão ao erro do módulo de linguagem?
-Se o erro de um módulo de linguagem otimizado pode ser previsto a partir da representação vetorial de documentos não vistos. Espera-se que um classificador sobre embeddings supere o acaso, o que define o subconjunto de documentos usado na PQ2.
+Esta pergunta investiga se a propensão ao erro de um módulo de linguagem otimizado pode ser predita a partir da representação vetorial de documentos não vistos. Espera-se que um classificador sobre embeddings supere o acaso, o que define o subconjunto de documentos usado na PQ2.
 
 \textbf{PQ2:} A partir dessa informação de erro, é possível otimizar um segundo modelo?
 
@@ -170,17 +170,17 @@ Esta pergunta examina se a metodologia generaliza além do GEPA, único otimizad
 O presente trabalho tem como objetivo desenvolver e avaliar uma arquitetura adaptativa e agnóstica à técnica de otimização utilizada, aplicada à tarefa de extração de informações em documentos. A abordagem proposta combina análise de erros de extração e predição da propensão ao erro, otimização de módulos de linguagem especializados e roteamento dinâmico, buscando identificar documentos com maior propensão ao erro e direcioná-los a módulos de linguagem especializados. Pretende-se, assim, investigar em que medida essa abordagem pode melhorar o desempenho global da arquitetura em comparação com uma solução baseada em um único módulo de linguagem otimizado.
 
 \subsubsection{Objetivos específicos}
-A partir das etapas previstas na proposta, os objetivos específicos consistem em:
+Para atingir o objetivo geral, definem-se os seguintes objetivos específicos:
 \begin{enumerate}[label=(\roman*)]
 \item otimizar um prompt global de extração de informações por meio do método de otimização automática de prompts;
 \item testar diferentes formas de representação de documentos através de embeddings;
 \item identificar erros de extração produzidos pelo módulo de linguagem original e investigar sua associação com características dos documentos;
 \item desenvolver um mecanismo de predição da propensão ao erro a partir de representações vetoriais dos documentos;
-\item otimizar um segundo módulo de linguagem direcionado aos documentos de maior propensão ao erro;
-\item integrar os dois prompts em uma arquitetura com roteamento dinâmico e avaliar seu desempenho em comparação com o prompt global.
+\item otimizar um segundo módulo de linguagem direcionado aos documentos com maior propensão ao erro predita;
+\item integrar os dois módulos de linguagem em uma arquitetura com roteamento dinâmico e avaliar seu desempenho em comparação com o módulo de linguagem original.
 \end{enumerate}
 
-\subsection{Justificativa e contribuições esperadas}
+\subsection{Contribuições esperadas}
 A principal contribuição científica esperada consiste no desenvolvimento de uma abordagem que reaproveita os resultados da otimização de um primeiro módulo de linguagem, isto é, do par formado por um LLM e seu prompt otimizado, para obter ganhos adicionais de desempenho. Os erros de extração desse primeiro módulo de linguagem são utilizados como sinal para otimizar um segundo módulo de linguagem, que emprega o mesmo LLM com um prompt especializado nos documentos de maior propensão ao erro. A abordagem contará com um mecanismo de roteamento calibrável, baseado na propensão ao erro estimada por um classificador, sem depender de uma decisão de roteamento fornecida por um modelo de linguagem roteador.
 
 Se os resultados forem promissores, será possível otimizar ainda mais os modelos, tornando possível que modelos pequenos de linguagem tenham desempenho a altura de modelos grandes para tarefas específicas.
