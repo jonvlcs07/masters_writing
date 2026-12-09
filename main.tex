@@ -148,40 +148,22 @@ Para validar essa hipótese, este trabalho investiga as seguintes perguntas de p
   \label{fig:framework}
 \end{figure}
 
-\textbf{PQ1:} É possível separar documentos com base na propensão ao erro do modelo
-de linguagem?
+\textbf{PQ1:} É possível separar documentos com base na propensão ao erro do módulo de linguagem?
+Se o erro de um módulo de linguagem otimizado pode ser previsto a partir da representação vetorial de documentos não vistos. Espera-se que um classificador sobre embeddings supere o acaso, o que define o subconjunto de documentos usado na PQ2.
 
-Esta pergunta investiga se a propensão ao erro de um módulo de linguagem otimizado pode ser
-predita a partir da representação vetorial de novos documentos. Sem essa
-estimativa, não há como delimitar os documentos difíceis nem decidir qual módulo de linguagem
-acionar. Espera-se que um classificador sobre embeddings supere o
-acaso, o que define o subconjunto de documentos usado na PQ2.
+\textbf{PQ2:} A partir dessa informação de erro, é possível otimizar um segundo modelo?
 
-\textbf{PQ2:} A partir dessa informação de erro, é possível otimizar um segundo
-modelo
-
-Esta pergunta verifica se otimizar um segundo módulo de linguagem sobre o subconjunto de
-maior propensão ao erro produz um módulo de linguagem melhor nesse subconjunto do que o
-original. Em caso afirmativo, o módulo de linguagem especializado passa a ser um
-segundo destino possível, o que abre caminho para um desempenho combinado
-superior, tratado na PQ3.
+Esta pergunta verifica se otimizar um segundo módulo de linguagem sobre o subconjunto de maior propensão ao erro produz faz com que ele tenha um desempenho superior no conjunto de maior propensão. Em caso afirmativo, o módulo de linguagem especializado passa a ser um segundo destino possível, o que abre caminho para um desempenho combinado superior, tratado na PQ3.
 
 \textbf{PQ3:} Qual é a melhor forma de rotear documentos com base nessa propensão
 ao erro?
 
-Esta pergunta trata de como combinar os dois módulos de linguagem: dada a propensão ao erro
-estimada, busca-se o critério de roteamento que maximize o desempenho global da
-arquitetura. Espera-se compará-lo ao módulo de linguagem original isolado e a um roteamento
-ideal, que indica o ganho máximo possível. Com isso a arquitetura fica completa
-para a PQ4.
+Esta pergunta trata de como combinar os dois módulos de linguagem: dada a propensão ao erro estimada, busca-se o critério de roteamento que maximize o desempenho global da arquitetura. Espera-se compará-lo ao módulo de linguagem original isolado e a um roteamento ideal, que indica o ganho máximo possível. Com isso a arquitetura fica completa para a PQ4.
 
 \textbf{PQ4:} Em que medida a metodologia proposta pode ser generalizada para
 diferentes técnicas de otimização de modelos de linguagem?
 
-Esta pergunta examina se a metodologia vale além do GEPA, único otimizador dos
-experimentos iniciais. Se funcionar com diferentes técnicas de otimização, ela
-oferece mais opções de aplicação e sustenta uma otimização da arquitetura agnóstica
-à técnica.
+Esta pergunta examina se a metodologia generaliza além do GEPA, único otimizador dos experimentos iniciais. Se funcionar com diferentes técnicas de otimização, ela oferece mais opções de aplicação e sustenta uma otimização da arquitetura agnóstica à técnica.
 
 \subsection{Objetivos}
 \subsubsection{Objetivo geral}
